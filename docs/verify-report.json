@@ -1,0 +1,896 @@
+{
+  "consoleErrors": [
+    "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+    "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+    "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+    "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+    "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+    "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+    "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+    "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+    "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+    "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+    "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+    "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+    "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+  ],
+  "pageErrors": [],
+  "requestFailures": [
+    "GET https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=48.2082&lon=16.3738&accept-language=de&zoom=14 – net::ERR_INTERNET_DISCONNECTED",
+    "GET http://127.0.0.1:5173/api/stores?lat=48.2082&lon=16.3738&radius=6000 – net::ERR_INTERNET_DISCONNECTED",
+    "POST https://overpass.openstreetmap.fr/api/interpreter – net::ERR_INTERNET_DISCONNECTED",
+    "POST https://overpass-api.de/api/interpreter – net::ERR_INTERNET_DISCONNECTED",
+    "POST https://overpass.private.coffee/api/interpreter – net::ERR_INTERNET_DISCONNECTED",
+    "GET https://api.marktguru.at/api/v1/configurations/web – net::ERR_INTERNET_DISCONNECTED",
+    "GET https://api.marktguru.at/api/v1/offers/search?as=web&q=Bier&zipCode=1010&limit=100&offset=0 – net::ERR_INTERNET_DISCONNECTED",
+    "GET https://api.marktguru.at/api/v1/offers/search?as=web&q=Weizen&zipCode=1010&limit=100&offset=0 – net::ERR_INTERNET_DISCONNECTED",
+    "GET https://api.marktguru.at/api/v1/offers/search?as=web&q=M%C3%A4rzen&zipCode=1010&limit=100&offset=0 – net::ERR_INTERNET_DISCONNECTED",
+    "GET https://api.marktguru.at/api/v1/offers/search?as=web&q=Pils&zipCode=1010&limit=100&offset=0 – net::ERR_INTERNET_DISCONNECTED",
+    "GET https://api.marktguru.at/api/v1/offers/search?as=web&q=Helles&zipCode=1010&limit=100&offset=0 – net::ERR_INTERNET_DISCONNECTED",
+    "GET https://api.marktguru.at/api/v1/offers/search?as=web&q=Lager&zipCode=1010&limit=100&offset=0 – net::ERR_INTERNET_DISCONNECTED",
+    "GET https://nominatim.openstreetmap.org/search?q=supermarket&format=jsonv2&addressdetails=1&limit=40&viewbox=16.2929%2C48.2621%2C16.4547%2C48.1543&bounded=1&accept-language=de – net::ERR_INTERNET_DISCONNECTED"
+  ],
+  "portraitLoadMs": 1223,
+  "portrait": {
+    "label": "portrait-initial",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "header": {
+      "store": "Spar",
+      "address": "Wollzeile 39, 1010 Wien",
+      "distance": "375 m entfernt",
+      "placeholder": null,
+      "subtitle": null
+    },
+    "hero": {
+      "brand": "Schwechater Bier",
+      "price": "0,49 €",
+      "unit": "0,5 Liter · 0,98 €/l",
+      "loading": null,
+      "error": null,
+      "retry": false
+    },
+    "staleNotice": "",
+    "staleHidden": true,
+    "sortPressed": [
+      "unit"
+    ],
+    "refreshDisabled": false,
+    "dealsHeadingVisible": true,
+    "visibleCardCount": 5,
+    "totalCardCount": 24,
+    "cards": [
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Penny",
+        "distance": "1,2 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Eurospar",
+        "distance": "1,9 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Interspar Niederhofstrasse",
+        "distance": "4,3 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,57 €",
+        "store": "METRO",
+        "distance": null
+      },
+      {
+        "brand": "Egger Märzen",
+        "price": "0,59 €",
+        "store": "Billa",
+        "distance": "112 m"
+      }
+    ],
+    "allCardKeys": [
+      "Schwechater Bier | 0,49 € | Penny | 1,2 km",
+      "Schwechater Bier | 0,49 € | Eurospar | 1,9 km",
+      "Schwechater Bier | 0,49 € | Interspar Niederhofstrasse | 4,3 km",
+      "Schwechater Bier | 0,57 € | METRO | ",
+      "Egger Märzen | 0,59 € | Billa | 112 m",
+      "Puntigamer Das Bierige Bier | 0,59 € | Billa | 112 m",
+      "Egger Bier | 0,59 € | Billa Plus | 1,8 km",
+      "Puntigamer Das Bierige Bier | 0,59 € | Billa Plus | 1,8 km",
+      "Zipfer Märzen | 0,62 € | Penny | 1,2 km",
+      "Wieselburger Gold | 0,64 € | Billa | 112 m",
+      "Wieselburger Gold | 0,64 € | Billa Plus | 1,8 km",
+      "Zwettler Export Lager | 0,66 € | METRO | ",
+      "Puntigamer Märzen | 0,66 € | METRO | ",
+      "Schwechater Märzenbier | 0,69 € | Hofer | 694 m",
+      "Gösser Märzen | 0,69 € | METRO | ",
+      "Gösser Märzen | 0,74 € | Billa | 112 m",
+      "Gösser Märzen | 0,74 € | Billa Plus | 1,8 km",
+      "Puntigamer Märzen | 0,77 € | Hofer | 694 m",
+      "Gösser Bock | 0,79 € | Lidl | 2,4 km",
+      "Stiegl Goldbräu | 0,79 € | Lidl | 2,4 km",
+      "Gösser Bio Stoff | 0,84 € | Billa | 112 m",
+      "Stiegl Hell | 0,86 € | Billa | 112 m",
+      "Stiegl Goldbräu | 0,86 € | Billa Plus | 1,8 km",
+      "Birra Moretti L'Autentica | 0,89 € | Transgourmet | "
+    ],
+    "gridColumns": "none",
+    "stageDisplay": "flex",
+    "listDisplay": "flex",
+    "swController": true,
+    "cachedDealIds": 61
+  },
+  "portraitByLiter": {
+    "label": "portrait-liter",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "header": {
+      "store": "Spar",
+      "address": "Wollzeile 39, 1010 Wien",
+      "distance": "375 m entfernt",
+      "placeholder": null,
+      "subtitle": null
+    },
+    "hero": {
+      "brand": "Schwechater Bier",
+      "price": "0,49 €",
+      "unit": "0,5 Liter · 0,98 €/l",
+      "loading": null,
+      "error": null,
+      "retry": false
+    },
+    "staleNotice": "",
+    "staleHidden": true,
+    "sortPressed": [
+      "liter"
+    ],
+    "refreshDisabled": false,
+    "dealsHeadingVisible": true,
+    "visibleCardCount": 5,
+    "totalCardCount": 24,
+    "cards": [
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Penny",
+        "distance": "1,2 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Eurospar",
+        "distance": "1,9 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Interspar Niederhofstrasse",
+        "distance": "4,3 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,57 €",
+        "store": "METRO",
+        "distance": null
+      },
+      {
+        "brand": "Egger Märzen",
+        "price": "0,59 €",
+        "store": "Billa",
+        "distance": "112 m"
+      }
+    ],
+    "allCardKeys": [
+      "Schwechater Bier | 0,49 € | Penny | 1,2 km",
+      "Schwechater Bier | 0,49 € | Eurospar | 1,9 km",
+      "Schwechater Bier | 0,49 € | Interspar Niederhofstrasse | 4,3 km",
+      "Schwechater Bier | 0,57 € | METRO | ",
+      "Egger Märzen | 0,59 € | Billa | 112 m",
+      "Puntigamer Das Bierige Bier | 0,59 € | Billa | 112 m",
+      "Egger Bier | 0,59 € | Billa Plus | 1,8 km",
+      "Puntigamer Das Bierige Bier | 0,59 € | Billa Plus | 1,8 km",
+      "Zwettler Export Lager | 0,66 € | METRO | ",
+      "Wieselburger Gold | 13,40 € | Spar | 375 m",
+      "Wieselburger Gold | 13,40 € | Interspar Niederhofstrasse | 4,3 km",
+      "Schwechater Märzenbier | 0,69 € | Hofer | 694 m",
+      "Gösser Märzen | 0,69 € | METRO | ",
+      "Stiegl Goldbräu | 13,80 € | Billa | 112 m",
+      "Wieselburger Gold | 13,80 € | Billa | 112 m",
+      "Gösser Märzen | 13,80 € | Hofer | 694 m",
+      "Stiegl Goldbräu | 13,80 € | Hofer | 694 m",
+      "Zipfer Märzen | 13,80 € | Hofer | 694 m",
+      "Gösser Märzen | 13,80 € | Penny | 1,2 km",
+      "Stiegl Goldbräu | 13,80 € | Billa Plus | 1,8 km",
+      "Wieselburger Gold | 13,80 € | Billa Plus | 1,8 km",
+      "Gösser Märzen | 14,40 € | Lidl | 2,4 km",
+      "Gösser Märzen | 0,74 € | Billa | 112 m",
+      "Gösser Märzen | 0,74 € | Billa Plus | 1,8 km"
+    ],
+    "gridColumns": "none",
+    "stageDisplay": "flex",
+    "listDisplay": "flex",
+    "swController": true,
+    "cachedDealIds": 61
+  },
+  "portraitByUnitAgain": {
+    "label": "portrait-unit-again",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "header": {
+      "store": "Spar",
+      "address": "Wollzeile 39, 1010 Wien",
+      "distance": "375 m entfernt",
+      "placeholder": null,
+      "subtitle": null
+    },
+    "hero": {
+      "brand": "Schwechater Bier",
+      "price": "0,49 €",
+      "unit": "0,5 Liter · 0,98 €/l",
+      "loading": null,
+      "error": null,
+      "retry": false
+    },
+    "staleNotice": "",
+    "staleHidden": true,
+    "sortPressed": [
+      "unit"
+    ],
+    "refreshDisabled": false,
+    "dealsHeadingVisible": true,
+    "visibleCardCount": 5,
+    "totalCardCount": 24,
+    "cards": [
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Penny",
+        "distance": "1,2 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Eurospar",
+        "distance": "1,9 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Interspar Niederhofstrasse",
+        "distance": "4,3 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,57 €",
+        "store": "METRO",
+        "distance": null
+      },
+      {
+        "brand": "Egger Märzen",
+        "price": "0,59 €",
+        "store": "Billa",
+        "distance": "112 m"
+      }
+    ],
+    "allCardKeys": [
+      "Schwechater Bier | 0,49 € | Penny | 1,2 km",
+      "Schwechater Bier | 0,49 € | Eurospar | 1,9 km",
+      "Schwechater Bier | 0,49 € | Interspar Niederhofstrasse | 4,3 km",
+      "Schwechater Bier | 0,57 € | METRO | ",
+      "Egger Märzen | 0,59 € | Billa | 112 m",
+      "Puntigamer Das Bierige Bier | 0,59 € | Billa | 112 m",
+      "Egger Bier | 0,59 € | Billa Plus | 1,8 km",
+      "Puntigamer Das Bierige Bier | 0,59 € | Billa Plus | 1,8 km",
+      "Zipfer Märzen | 0,62 € | Penny | 1,2 km",
+      "Wieselburger Gold | 0,64 € | Billa | 112 m",
+      "Wieselburger Gold | 0,64 € | Billa Plus | 1,8 km",
+      "Zwettler Export Lager | 0,66 € | METRO | ",
+      "Puntigamer Märzen | 0,66 € | METRO | ",
+      "Schwechater Märzenbier | 0,69 € | Hofer | 694 m",
+      "Gösser Märzen | 0,69 € | METRO | ",
+      "Gösser Märzen | 0,74 € | Billa | 112 m",
+      "Gösser Märzen | 0,74 € | Billa Plus | 1,8 km",
+      "Puntigamer Märzen | 0,77 € | Hofer | 694 m",
+      "Gösser Bock | 0,79 € | Lidl | 2,4 km",
+      "Stiegl Goldbräu | 0,79 € | Lidl | 2,4 km",
+      "Gösser Bio Stoff | 0,84 € | Billa | 112 m",
+      "Stiegl Hell | 0,86 € | Billa | 112 m",
+      "Stiegl Goldbräu | 0,86 € | Billa Plus | 1,8 km",
+      "Birra Moretti L'Autentica | 0,89 € | Transgourmet | "
+    ],
+    "gridColumns": "none",
+    "stageDisplay": "flex",
+    "listDisplay": "flex",
+    "swController": true,
+    "cachedDealIds": 61
+  },
+  "directionsPopupUrl": "https://consent.google.com/m?continue=https://www.google.com/maps/dir/?api%3D1%26destination%3D48.2077821,16.3788175&gl=AT&m=0&pc=m&uxe=eomtm&cm=2&hl=de&src=1",
+  "serviceWorker": {
+    "supported": true,
+    "ready": true,
+    "scope": "http://127.0.0.1:5173/",
+    "active": "http://127.0.0.1:5173/sw.js",
+    "state": "activated",
+    "controller": true,
+    "cacheKeys": [
+      "bierpreislive-v1"
+    ]
+  },
+  "cacheEntries": {
+    "bierpreislive-v1": [
+      "/",
+      "/index.html",
+      "/css/styles.css",
+      "/js/app.js",
+      "/js/beer-service.js",
+      "/js/location-service.js",
+      "/js/background.js",
+      "/manifest.webmanifest",
+      "/icons/favicon-32.png",
+      "/icons/icon-192.png",
+      "/icons/icon-512.png",
+      "/icons/icon-maskable-512.png",
+      "/icons/apple-touch-icon.png"
+    ]
+  },
+  "manifest": {
+    "href": "http://127.0.0.1:5173/manifest.webmanifest",
+    "status": 200,
+    "contentType": "application/manifest+json; charset=utf-8",
+    "name": "BierpreisLive",
+    "short_name": "BierpreisLive",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "theme_color": "#f7f0df",
+    "background_color": "#b85c05",
+    "lang": "de-AT",
+    "icons": [
+      "192x192 any icons/icon-192.png",
+      "512x512 any icons/icon-512.png",
+      "512x512 maskable icons/icon-maskable-512.png"
+    ]
+  },
+  "cdpManifest": {
+    "url": "http://127.0.0.1:5173/manifest.webmanifest",
+    "errors": [],
+    "parsedSize": null
+  },
+  "installabilityErrors": [
+    {
+      "errorId": "in-incognito",
+      "errorArguments": []
+    }
+  ],
+  "wide": {
+    "label": "wide-1280x720",
+    "viewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "header": {
+      "store": "Spar",
+      "address": "Wollzeile 39, 1010 Wien",
+      "distance": "375 m entfernt",
+      "placeholder": null,
+      "subtitle": null
+    },
+    "hero": {
+      "brand": "Schwechater Bier",
+      "price": "0,49 €",
+      "unit": "0,5 Liter · 0,98 €/l",
+      "loading": null,
+      "error": null,
+      "retry": false
+    },
+    "staleNotice": "",
+    "staleHidden": true,
+    "sortPressed": [
+      "unit"
+    ],
+    "refreshDisabled": false,
+    "dealsHeadingVisible": true,
+    "visibleCardCount": 24,
+    "totalCardCount": 24,
+    "cards": [
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Penny",
+        "distance": "1,2 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Eurospar",
+        "distance": "1,9 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Interspar Niederhofstrasse",
+        "distance": "4,3 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,57 €",
+        "store": "METRO",
+        "distance": null
+      },
+      {
+        "brand": "Egger Märzen",
+        "price": "0,59 €",
+        "store": "Billa",
+        "distance": "112 m"
+      },
+      {
+        "brand": "Puntigamer Das Bierige Bier",
+        "price": "0,59 €",
+        "store": "Billa",
+        "distance": "112 m"
+      },
+      {
+        "brand": "Egger Bier",
+        "price": "0,59 €",
+        "store": "Billa Plus",
+        "distance": "1,8 km"
+      },
+      {
+        "brand": "Puntigamer Das Bierige Bier",
+        "price": "0,59 €",
+        "store": "Billa Plus",
+        "distance": "1,8 km"
+      }
+    ],
+    "allCardKeys": [
+      "Schwechater Bier | 0,49 € | Penny | 1,2 km",
+      "Schwechater Bier | 0,49 € | Eurospar | 1,9 km",
+      "Schwechater Bier | 0,49 € | Interspar Niederhofstrasse | 4,3 km",
+      "Schwechater Bier | 0,57 € | METRO | ",
+      "Egger Märzen | 0,59 € | Billa | 112 m",
+      "Puntigamer Das Bierige Bier | 0,59 € | Billa | 112 m",
+      "Egger Bier | 0,59 € | Billa Plus | 1,8 km",
+      "Puntigamer Das Bierige Bier | 0,59 € | Billa Plus | 1,8 km",
+      "Zipfer Märzen | 0,62 € | Penny | 1,2 km",
+      "Wieselburger Gold | 0,64 € | Billa | 112 m",
+      "Wieselburger Gold | 0,64 € | Billa Plus | 1,8 km",
+      "Zwettler Export Lager | 0,66 € | METRO | ",
+      "Puntigamer Märzen | 0,66 € | METRO | ",
+      "Schwechater Märzenbier | 0,69 € | Hofer | 694 m",
+      "Gösser Märzen | 0,69 € | METRO | ",
+      "Gösser Märzen | 0,74 € | Billa | 112 m",
+      "Gösser Märzen | 0,74 € | Billa Plus | 1,8 km",
+      "Puntigamer Märzen | 0,77 € | Hofer | 694 m",
+      "Gösser Bock | 0,79 € | Lidl | 2,4 km",
+      "Stiegl Goldbräu | 0,79 € | Lidl | 2,4 km",
+      "Gösser Bio Stoff | 0,84 € | Billa | 112 m",
+      "Stiegl Hell | 0,86 € | Billa | 112 m",
+      "Stiegl Goldbräu | 0,86 € | Billa Plus | 1,8 km",
+      "Birra Moretti L'Autentica | 0,89 € | Transgourmet | "
+    ],
+    "gridColumns": "560px 584px",
+    "stageDisplay": "grid",
+    "listDisplay": "grid",
+    "swController": true,
+    "cachedDealIds": 61
+  },
+  "landscapePhone": {
+    "label": "landscape-844x390",
+    "viewport": {
+      "width": 844,
+      "height": 390
+    },
+    "header": {
+      "store": "Spar",
+      "address": "Wollzeile 39, 1010 Wien",
+      "distance": "375 m entfernt",
+      "placeholder": null,
+      "subtitle": null
+    },
+    "hero": {
+      "brand": "Schwechater Bier",
+      "price": "0,49 €",
+      "unit": "0,5 Liter · 0,98 €/l",
+      "loading": null,
+      "error": null,
+      "retry": false
+    },
+    "staleNotice": "",
+    "staleHidden": true,
+    "sortPressed": [
+      "unit"
+    ],
+    "refreshDisabled": false,
+    "dealsHeadingVisible": true,
+    "visibleCardCount": 24,
+    "totalCardCount": 24,
+    "cards": [
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Penny",
+        "distance": "1,2 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Eurospar",
+        "distance": "1,9 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Interspar Niederhofstrasse",
+        "distance": "4,3 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,57 €",
+        "store": "METRO",
+        "distance": null
+      },
+      {
+        "brand": "Egger Märzen",
+        "price": "0,59 €",
+        "store": "Billa",
+        "distance": "112 m"
+      },
+      {
+        "brand": "Puntigamer Das Bierige Bier",
+        "price": "0,59 €",
+        "store": "Billa",
+        "distance": "112 m"
+      },
+      {
+        "brand": "Egger Bier",
+        "price": "0,59 €",
+        "store": "Billa Plus",
+        "distance": "1,8 km"
+      },
+      {
+        "brand": "Puntigamer Das Bierige Bier",
+        "price": "0,59 €",
+        "store": "Billa Plus",
+        "distance": "1,8 km"
+      }
+    ],
+    "allCardKeys": [
+      "Schwechater Bier | 0,49 € | Penny | 1,2 km",
+      "Schwechater Bier | 0,49 € | Eurospar | 1,9 km",
+      "Schwechater Bier | 0,49 € | Interspar Niederhofstrasse | 4,3 km",
+      "Schwechater Bier | 0,57 € | METRO | ",
+      "Egger Märzen | 0,59 € | Billa | 112 m",
+      "Puntigamer Das Bierige Bier | 0,59 € | Billa | 112 m",
+      "Egger Bier | 0,59 € | Billa Plus | 1,8 km",
+      "Puntigamer Das Bierige Bier | 0,59 € | Billa Plus | 1,8 km",
+      "Zipfer Märzen | 0,62 € | Penny | 1,2 km",
+      "Wieselburger Gold | 0,64 € | Billa | 112 m",
+      "Wieselburger Gold | 0,64 € | Billa Plus | 1,8 km",
+      "Zwettler Export Lager | 0,66 € | METRO | ",
+      "Puntigamer Märzen | 0,66 € | METRO | ",
+      "Schwechater Märzenbier | 0,69 € | Hofer | 694 m",
+      "Gösser Märzen | 0,69 € | METRO | ",
+      "Gösser Märzen | 0,74 € | Billa | 112 m",
+      "Gösser Märzen | 0,74 € | Billa Plus | 1,8 km",
+      "Puntigamer Märzen | 0,77 € | Hofer | 694 m",
+      "Gösser Bock | 0,79 € | Lidl | 2,4 km",
+      "Stiegl Goldbräu | 0,79 € | Lidl | 2,4 km",
+      "Gösser Bio Stoff | 0,84 € | Billa | 112 m",
+      "Stiegl Hell | 0,86 € | Billa | 112 m",
+      "Stiegl Goldbräu | 0,86 € | Billa Plus | 1,8 km",
+      "Birra Moretti L'Autentica | 0,89 € | Transgourmet | "
+    ],
+    "gridColumns": "429px 321.469px",
+    "stageDisplay": "grid",
+    "listDisplay": "grid",
+    "swController": true,
+    "cachedDealIds": 61
+  },
+  "offlineReloadMs": 172,
+  "offlineLoaded": true,
+  "offline": {
+    "label": "offline-reloaded",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "header": {
+      "store": "Spar",
+      "address": "Wollzeile 39, 1010 Wien",
+      "distance": "375 m entfernt",
+      "placeholder": null,
+      "subtitle": null
+    },
+    "hero": {
+      "brand": "Schwechater Bier",
+      "price": "0,49 €",
+      "unit": "0,5 Liter · 0,98 €/l",
+      "loading": null,
+      "error": null,
+      "retry": false
+    },
+    "staleNotice": "Offline – zuletzt geladene Angebote von 13:25",
+    "staleHidden": false,
+    "sortPressed": [
+      "unit"
+    ],
+    "refreshDisabled": false,
+    "dealsHeadingVisible": true,
+    "visibleCardCount": 5,
+    "totalCardCount": 24,
+    "cards": [
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Penny",
+        "distance": "1,2 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Eurospar",
+        "distance": "1,9 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Interspar Niederhofstrasse",
+        "distance": "4,3 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,57 €",
+        "store": "METRO",
+        "distance": null
+      },
+      {
+        "brand": "Egger Märzen",
+        "price": "0,59 €",
+        "store": "Billa",
+        "distance": "112 m"
+      }
+    ],
+    "allCardKeys": [
+      "Schwechater Bier | 0,49 € | Penny | 1,2 km",
+      "Schwechater Bier | 0,49 € | Eurospar | 1,9 km",
+      "Schwechater Bier | 0,49 € | Interspar Niederhofstrasse | 4,3 km",
+      "Schwechater Bier | 0,57 € | METRO | ",
+      "Egger Märzen | 0,59 € | Billa | 112 m",
+      "Puntigamer Das Bierige Bier | 0,59 € | Billa | 112 m",
+      "Egger Bier | 0,59 € | Billa Plus | 1,8 km",
+      "Puntigamer Das Bierige Bier | 0,59 € | Billa Plus | 1,8 km",
+      "Zipfer Märzen | 0,62 € | Penny | 1,2 km",
+      "Wieselburger Gold | 0,64 € | Billa | 112 m",
+      "Wieselburger Gold | 0,64 € | Billa Plus | 1,8 km",
+      "Zwettler Export Lager | 0,66 € | METRO | ",
+      "Puntigamer Märzen | 0,66 € | METRO | ",
+      "Schwechater Märzenbier | 0,69 € | Hofer | 694 m",
+      "Gösser Märzen | 0,69 € | METRO | ",
+      "Gösser Märzen | 0,74 € | Billa | 112 m",
+      "Gösser Märzen | 0,74 € | Billa Plus | 1,8 km",
+      "Puntigamer Märzen | 0,77 € | Hofer | 694 m",
+      "Gösser Bock | 0,79 € | Lidl | 2,4 km",
+      "Stiegl Goldbräu | 0,79 € | Lidl | 2,4 km",
+      "Gösser Bio Stoff | 0,84 € | Billa | 112 m",
+      "Stiegl Hell | 0,86 € | Billa | 112 m",
+      "Stiegl Goldbräu | 0,86 € | Billa Plus | 1,8 km",
+      "Birra Moretti L'Autentica | 0,89 € | Transgourmet | "
+    ],
+    "gridColumns": "none",
+    "stageDisplay": "flex",
+    "listDisplay": "flex",
+    "swController": true,
+    "cachedDealIds": 61
+  },
+  "recoveredAfterReconnect": true,
+  "afterReconnect": {
+    "label": "after-reconnect",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "header": {
+      "store": "Spar",
+      "address": "Wollzeile 39, 1010 Wien",
+      "distance": "375 m entfernt",
+      "placeholder": null,
+      "subtitle": null
+    },
+    "hero": {
+      "brand": "Schwechater Bier",
+      "price": "0,49 €",
+      "unit": "0,5 Liter · 0,98 €/l",
+      "loading": null,
+      "error": null,
+      "retry": false
+    },
+    "staleNotice": "",
+    "staleHidden": true,
+    "sortPressed": [
+      "unit"
+    ],
+    "refreshDisabled": false,
+    "dealsHeadingVisible": true,
+    "visibleCardCount": 5,
+    "totalCardCount": 24,
+    "cards": [
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Penny",
+        "distance": "1,2 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Eurospar",
+        "distance": "1,9 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "store": "Interspar Niederhofstrasse",
+        "distance": "4,3 km"
+      },
+      {
+        "brand": "Schwechater Bier",
+        "price": "0,57 €",
+        "store": "METRO",
+        "distance": null
+      },
+      {
+        "brand": "Egger Märzen",
+        "price": "0,59 €",
+        "store": "Billa",
+        "distance": "112 m"
+      }
+    ],
+    "allCardKeys": [
+      "Schwechater Bier | 0,49 € | Penny | 1,2 km",
+      "Schwechater Bier | 0,49 € | Eurospar | 1,9 km",
+      "Schwechater Bier | 0,49 € | Interspar Niederhofstrasse | 4,3 km",
+      "Schwechater Bier | 0,57 € | METRO | ",
+      "Egger Märzen | 0,59 € | Billa | 112 m",
+      "Puntigamer Das Bierige Bier | 0,59 € | Billa | 112 m",
+      "Egger Bier | 0,59 € | Billa Plus | 1,8 km",
+      "Puntigamer Das Bierige Bier | 0,59 € | Billa Plus | 1,8 km",
+      "Zipfer Märzen | 0,62 € | Penny | 1,2 km",
+      "Wieselburger Gold | 0,64 € | Billa | 112 m",
+      "Wieselburger Gold | 0,64 € | Billa Plus | 1,8 km",
+      "Zwettler Export Lager | 0,66 € | METRO | ",
+      "Puntigamer Märzen | 0,66 € | METRO | ",
+      "Schwechater Märzenbier | 0,69 € | Hofer | 694 m",
+      "Gösser Märzen | 0,69 € | METRO | ",
+      "Gösser Märzen | 0,74 € | Billa | 112 m",
+      "Gösser Märzen | 0,74 € | Billa Plus | 1,8 km",
+      "Puntigamer Märzen | 0,77 € | Hofer | 694 m",
+      "Gösser Bock | 0,79 € | Lidl | 2,4 km",
+      "Stiegl Goldbräu | 0,79 € | Lidl | 2,4 km",
+      "Gösser Bio Stoff | 0,84 € | Billa | 112 m",
+      "Stiegl Hell | 0,86 € | Billa | 112 m",
+      "Stiegl Goldbräu | 0,86 € | Billa Plus | 1,8 km",
+      "Birra Moretti L'Autentica | 0,89 € | Transgourmet | "
+    ],
+    "gridColumns": "none",
+    "stageDisplay": "flex",
+    "listDisplay": "flex",
+    "swController": true,
+    "cachedDealIds": 61
+  },
+  "nominatimFallback": {
+    "ms": 8957,
+    "pageErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Access to fetch at 'https://overpass.openstreetmap.fr/api/interpreter' from origin 'http://127.0.0.1:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "snapshot": {
+      "label": "nominatim-fallback",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "header": {
+        "store": "Interspar",
+        "address": "Gigergasse, 1030 Wien",
+        "distance": "833 m entfernt",
+        "placeholder": null,
+        "subtitle": null
+      },
+      "hero": {
+        "brand": "Schwechater Bier",
+        "price": "0,49 €",
+        "unit": "0,5-Liter-Dose Keine weiteren Rabatte und Joker einlösbar! · 0,98 €/l",
+        "loading": null,
+        "error": null,
+        "retry": false
+      },
+      "staleNotice": "",
+      "staleHidden": true,
+      "sortPressed": [
+        "unit"
+      ],
+      "refreshDisabled": false,
+      "dealsHeadingVisible": true,
+      "visibleCardCount": 5,
+      "totalCardCount": 24,
+      "cards": [
+        {
+          "brand": "Schwechater Bier",
+          "price": "0,49 €",
+          "store": "Eurospar",
+          "distance": "1,9 km"
+        },
+        {
+          "brand": "Schwechater Bier",
+          "price": "0,49 €",
+          "store": "Spar",
+          "distance": "2,0 km"
+        },
+        {
+          "brand": "Schwechater Bier",
+          "price": "0,49 €",
+          "store": "PENNY",
+          "distance": "2,7 km"
+        },
+        {
+          "brand": "Schwechater Bier",
+          "price": "0,57 €",
+          "store": "METRO",
+          "distance": null
+        },
+        {
+          "brand": "Egger Märzen",
+          "price": "0,59 €",
+          "store": "Billa",
+          "distance": "728 m"
+        }
+      ],
+      "allCardKeys": [
+        "Schwechater Bier | 0,49 € | Eurospar | 1,9 km",
+        "Schwechater Bier | 0,49 € | Spar | 2,0 km",
+        "Schwechater Bier | 0,49 € | PENNY | 2,7 km",
+        "Schwechater Bier | 0,57 € | METRO | ",
+        "Egger Märzen | 0,59 € | Billa | 728 m",
+        "Puntigamer Das Bierige Bier | 0,59 € | Billa | 728 m",
+        "Egger Bier | 0,59 € | Billa Plus | 2,5 km",
+        "Puntigamer Das Bierige Bier | 0,59 € | Billa Plus | 2,5 km",
+        "Zipfer Märzen | 0,62 € | PENNY | 2,7 km",
+        "Wieselburger Gold | 0,64 € | Billa | 728 m",
+        "Wieselburger Gold | 0,64 € | Billa Plus | 2,5 km",
+        "Zwettler Export Lager | 0,66 € | METRO | ",
+        "Puntigamer Märzen | 0,66 € | METRO | ",
+        "Schwechater Märzenbier | 0,69 € | Hofer | 2,9 km",
+        "Gösser Märzen | 0,69 € | METRO | ",
+        "Gösser Märzen | 0,74 € | Billa | 728 m",
+        "Gösser Märzen | 0,74 € | Billa Plus | 2,5 km",
+        "Puntigamer Märzen | 0,77 € | Hofer | 2,9 km",
+        "Gösser Bock | 0,79 € | Lidl | 3,2 km",
+        "Stiegl Goldbräu | 0,79 € | Lidl | 3,2 km",
+        "Gösser Bio Stoff | 0,84 € | Billa | 728 m",
+        "Stiegl Hell | 0,86 € | Billa | 728 m",
+        "Stiegl Goldbräu | 0,86 € | Billa Plus | 2,5 km",
+        "Birra Moretti L'Autentica | 0,89 € | Transgourmet | "
+      ],
+      "gridColumns": "none",
+      "stageDisplay": "flex",
+      "listDisplay": "flex",
+      "swController": true,
+      "cachedDealIds": 61
+    }
+  },
+  "installabilityPersistent": {
+    "errors": [],
+    "manifestErrors": [],
+    "manifestUrl": "http://127.0.0.1:5173/manifest.webmanifest"
+  }
+}

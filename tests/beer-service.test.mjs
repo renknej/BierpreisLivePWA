@@ -1,0 +1,485 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  classifyChain,
+  estimatePricePerLiter,
+  extractWebConfig,
+  fallbackAddress,
+  fallbackPostalCode,
+  fetchLiveOffers,
+  formatDistance,
+  formatEuro,
+  formatPricePerLiter,
+  getMarktguruCredentials,
+  matchOffers,
+  offerDisplayName,
+  parseMarktguruSearchJSON,
+  parseNumericPrice,
+  parsePricePerLiter,
+  resetCredentialCache,
+  resolvedPostalCode,
+  sortDeals
+} from "../js/beer-service.js";
+
+const VALID_UNTIL = "2099-12-24T22:59:59.000Z";
+
+function offer(overrides = {}) {
+  return {
+    id: "test-offer",
+    brand: "Stiegl",
+    title: "Goldbräu",
+    publisherName: "BILLA",
+    chain: "BILLA",
+    price: 13.8,
+    formattedPrice: "13,80 €",
+    pricePerLiter: 1.38,
+    unitDetails: "20 x 0,5 l · 1,38 €/l",
+    validUntil: VALID_UNTIL,
+    isPureBeer: true,
+    ...overrides
+  };
+}
+
+test("parsePricePerLiter handles common formats", () => {
+  assert.equal(parsePricePerLiter("(1 l = 1.00)"), 1.0);
+  assert.equal(parsePricePerLiter("(0.90 / l)"), 0.9);
+  assert.equal(parsePricePerLiter("(1.- / l)"), 1.0);
+  assert.equal(parsePricePerLiter("1 Liter = 1.54"), 1.54);
+  assert.equal(parsePricePerLiter("1l=3.18"), 3.18);
+  assert.equal(parsePricePerLiter(""), null);
+  assert.equal(parsePricePerLiter("kein Preis"), null);
+});
+
+test("estimatePricePerLiter derives liter price from description", () => {
+  assert.ok(
+    Math.abs(estimatePricePerLiter(8.49, "20 x 0,5-l-Fl.-Kasten zzgl. 3.10 Pfand") - 0.849) < 0.001
+  );
+  assert.ok(Math.abs(estimatePricePerLiter(0.55, "0,5-l-Dose zzgl. 0.25 Pfand") - 1.1) < 0.001);
+  assert.equal(estimatePricePerLiter(2.0, "Bier ohne Mengenangabe"), null);
+});
+
+test("parseNumericPrice handles numbers, strings and invalid values", () => {
+  assert.equal(parseNumericPrice(13.8), 13.8);
+  assert.equal(parseNumericPrice("1,99 €"), 1.99);
+  assert.equal(parseNumericPrice(" 2.50 "), 2.5);
+  assert.equal(parseNumericPrice(null), null);
+  assert.equal(parseNumericPrice("keine Zahl"), null);
+});
+
+test("Austrian chain classification", () => {
+  assert.equal(classifyChain("BILLA"), "BILLA");
+  assert.equal(classifyChain("BILLA PLUS"), "BILLA_PLUS");
+  assert.equal(classifyChain("BILLA-PLUS"), "BILLA_PLUS");
+  assert.equal(classifyChain("Merkur"), "BILLA_PLUS");
+  assert.equal(classifyChain("SPAR"), "SPAR");
+  assert.equal(classifyChain("EUROSPAR"), "EUROSPAR");
+  assert.equal(classifyChain("INTERSPAR"), "INTERSPAR");
+  assert.equal(classifyChain("Spar Gourmet"), "SPAR_GOURMET");
+  assert.equal(classifyChain("SPAR-Gourmet"), "SPAR_GOURMET");
+  assert.equal(classifyChain("HOFER"), "HOFER");
+  assert.equal(classifyChain("Lidl"), "LIDL");
+  assert.equal(classifyChain("PENNY"), "PENNY");
+  assert.equal(classifyChain("Unimarkt"), "UNIMARKT");
+  assert.equal(classifyChain("ADEG Nahversorger"), "ADEG");
+  assert.equal(classifyChain("ADEG Aktiv"), "ADEG");
+  assert.equal(classifyChain("Nah & Frisch"), "NAH_UND_FRISCH");
+  assert.equal(classifyChain("Denns Biomarkt"), "DENNLS");
+  assert.equal(classifyChain("METRO"), "METRO");
+  assert.equal(classifyChain("Transgourmet"), "TRANSGOURMET");
+  assert.equal(classifyChain("DM Drogerie Markt"), "DM");
+  assert.equal(classifyChain("dm"), "DM");
+  assert.equal(classifyChain("Müller Drogerie"), "MUELLER");
+  assert.equal(classifyChain("Billa Möbel"), null);
+  assert.equal(classifyChain("Metzgerei Müller"), null);
+  assert.equal(classifyChain("Bäckerei Hoffmann"), null);
+  assert.equal(classifyChain("METRONOM"), null);
+  assert.equal(classifyChain(""), null);
+});
+
+test("offerDisplayName combines brand and title without duplicates", () => {
+  assert.equal(offerDisplayName({ brand: "Gösser", title: "Märzen" }), "Gösser Märzen");
+  assert.equal(offerDisplayName({ brand: "Gösser", title: "Gösser Märzen" }), "Gösser Märzen");
+  assert.equal(offerDisplayName({ brand: "Gösser", title: "Gösser" }), "Gösser");
+  assert.equal(offerDisplayName({ brand: "", title: "Bier" }), "Bier");
+  assert.equal(offerDisplayName({ brand: "Bier", title: "" }), "Bier");
+});
+
+test("formatting helpers use German number format", () => {
+  assert.equal(formatEuro(13.8), "13,80 €");
+  assert.equal(formatPricePerLiter(1.38), "1,38 €/l");
+  assert.equal(formatPricePerLiter(null), null);
+  assert.equal(formatDistance(375.4), "375 m");
+  assert.equal(formatDistance(1240), "1,2 km");
+  assert.equal(formatDistance(null), "");
+});
+
+test("marktguru JSON parsing filters non-beer and matches Austrian stores", () => {
+  const sample = {
+    totalResults: 5,
+    results: [
+      {
+        id: 1,
+        brand: { name: "XXXLutz" },
+        product: { name: "LED-Deckenleuchte" },
+        advertisers: [{ name: "XXXLutz" }],
+        description: "",
+        categories: [{ name: "Möbel und Wohnen" }],
+        price: 69.99,
+        referencePrice: 69.99,
+        volume: 1.0,
+        quantity: 1.0,
+        unit: { shortName: "Stk" }
+      },
+      {
+        id: 2,
+        brand: { name: "Paulaner" },
+        product: { name: "Spezi" },
+        advertisers: [{ name: "BILLA" }],
+        description: "20 x 0,5 l",
+        categories: [{ name: "Getränke" }],
+        price: 10.99,
+        referencePrice: 1.1,
+        volume: 0.5,
+        quantity: 20.0,
+        unit: { shortName: "l" }
+      },
+      {
+        id: 3,
+        brand: { name: "Gösser" },
+        product: { name: "Märzen" },
+        advertisers: [{ name: "BILLA" }],
+        description: "20 x 0,5 l",
+        categories: [{ name: "Bier" }],
+        price: 13.8,
+        referencePrice: 1.38,
+        volume: 0.5,
+        quantity: 20.0,
+        isMultiProduct: false,
+        unit: { shortName: "l" },
+        validityDates: [{ from: "2026-12-16T23:00:00Z", to: VALID_UNTIL }]
+      },
+      {
+        id: 4,
+        brand: { name: "Schwechater" },
+        product: { name: "Bier" },
+        advertisers: [{ name: "HOFER" }],
+        description: "0,5 Liter",
+        categories: [{ name: "Bier" }],
+        price: 0.49,
+        referencePrice: 0.98,
+        volume: 0.5,
+        quantity: 1.0,
+        unit: { shortName: "l" },
+        validityDates: [{ from: "2026-12-16T23:00:00Z", to: VALID_UNTIL }]
+      },
+      {
+        id: 5,
+        brand: { name: "Gösser" },
+        product: { name: "Märzen" },
+        advertisers: [{ name: "Lidl" }],
+        description: "Naturradler Zitrone od. Naturgold alkoholfrei 0,33 l",
+        categories: [{ name: "Bier" }],
+        price: 0.64,
+        referencePrice: 1.94,
+        volume: 0.33,
+        quantity: 1.0,
+        unit: { shortName: "l" },
+        validityDates: [{ from: "2026-12-16T23:00:00Z", to: VALID_UNTIL }]
+      }
+    ]
+  };
+
+  const parsed = parseMarktguruSearchJSON(JSON.stringify(sample));
+  assert.equal(parsed.totalResults, 5);
+  const offers = parsed.offers;
+
+  // Non-beer and Spezi are filtered out; Radler is kept but flagged non-pure.
+  assert.equal(offers.length, 3);
+  assert.deepEqual(offers.map((entry) => entry.id), ["3", "4", "5"]);
+
+  const goeser = offers[0];
+  assert.equal(offerDisplayName(goeser), "Gösser Märzen");
+  assert.equal(goeser.publisherName, "BILLA");
+  assert.equal(goeser.chain, "BILLA");
+  assert.equal(goeser.formattedPrice, "13,80 €");
+  assert.ok(Math.abs(goeser.pricePerLiter - 1.38) < 0.001);
+  assert.equal(goeser.validUntil, VALID_UNTIL);
+  assert.equal(goeser.isPureBeer, true);
+  assert.equal(goeser.unitDetails, "20 x 0,5 l · 1,38 €/l");
+
+  assert.equal(offerDisplayName(offers[1]), "Schwechater Bier");
+  assert.equal(offers[1].chain, "HOFER");
+  assert.ok(Math.abs(offers[1].pricePerLiter - 0.98) < 0.001);
+  assert.equal(offers[2].isPureBeer, false);
+
+  const stores = [
+    { id: "billaplus1", name: "BILLA PLUS Hauptbahnhof", address: "Am Hauptbahnhof 1, 1100 Wien", latitude: 48.185, longitude: 16.376, distanceMeters: 100, chain: "BILLA_PLUS" },
+    { id: "billa1", name: "BILLA Landstraße", address: "Landstraßer Hauptstraße 10, 1030 Wien", latitude: 48.206, longitude: 16.384, distanceMeters: 250, chain: "BILLA" },
+    { id: "hofer1", name: "HOFER Erdberg", address: "Erdberger Lände 20, 1030 Wien", latitude: 48.196, longitude: 16.411, distanceMeters: 900, chain: "HOFER" }
+  ];
+
+  const matched = matchOffers(offers, stores, "unit", "Wien");
+  assert.equal(matched.length, 2);
+  assert.equal(matched[0].beerBrand, "Schwechater Bier");
+  assert.equal(matched[0].storeName, "HOFER Erdberg");
+  assert.equal(matched[0].storeAddress, "Erdberger Lände 20, 1030 Wien");
+  assert.equal(matched[0].formattedPrice, "0,49 €");
+
+  const goeserDeal = matched.find((deal) => deal.beerBrand === "Gösser Märzen");
+  assert.equal(goeserDeal.storeName, "BILLA Landstraße");
+  assert.equal(goeserDeal.distanceMeters, 250);
+  assert.equal(goeserDeal.storeLatitude, 48.206);
+  assert.equal(goeserDeal.storeLongitude, 16.384);
+
+  const byLiter = matchOffers(offers, stores, "liter");
+  assert.equal(byLiter[0].beerBrand, "Schwechater Bier");
+  assert.equal(byLiter[0].storeName, "HOFER Erdberg");
+});
+
+test("matchOffers picks the nearest store within the same chain", () => {
+  const testOffer = offer({ id: "test1" });
+  const multipleStores = [
+    { id: "billa1", name: "BILLA Favoriten", address: "Favoritenstraße 120, 1100 Wien", latitude: 48.17, longitude: 16.38, distanceMeters: 900, chain: "BILLA" },
+    { id: "billa2", name: "BILLA Stadtmitte", address: "Kärntner Straße 10, 1010 Wien", latitude: 48.208, longitude: 16.372, distanceMeters: 300, chain: "BILLA" },
+    { id: "billa3", name: "BILLA Mariahilf", address: "Mariahilfer Straße 50, 1060 Wien", latitude: 48.197, longitude: 16.35, distanceMeters: 500, chain: "BILLA" }
+  ];
+
+  const matched = matchOffers([testOffer], multipleStores, "unit");
+  assert.equal(matched.length, 1);
+  assert.equal(matched[0].storeName, "BILLA Stadtmitte");
+  assert.equal(matched[0].storeAddress, "Kärntner Straße 10, 1010 Wien");
+  assert.equal(matched[0].distanceMeters, 300);
+  assert.equal(matched[0].beerBrand, "Stiegl Goldbräu");
+  assert.equal(matched[0].storeLatitude, 48.208);
+  assert.equal(matched[0].storeLongitude, 16.372);
+  assert.equal(matched[0].id, "test1-billa2");
+});
+
+test("matchOffers falls back when no nearby store of the chain exists", () => {
+  const testOffer = offer({ id: "test2", brand: "Gösser", title: "Märzen", publisherName: "HOFER", chain: "HOFER", price: 4.99, formattedPrice: "4,99 €", pricePerLiter: 1.0 });
+  const stores = [
+    { id: "billa1", name: "BILLA City", address: "Kärntner Straße 10, 1010 Wien", latitude: 48.208, longitude: 16.372, distanceMeters: 250, chain: "BILLA" }
+  ];
+  const matched = matchOffers([testOffer], stores, "unit", "Wien");
+  assert.equal(matched.length, 1);
+  assert.equal(matched[0].storeName, "HOFER");
+  assert.equal(matched[0].storeAddress, "Filialangebot – HOFER nicht in Ihrer Nähe (Wien)");
+  assert.equal(matched[0].distanceMeters, null);
+  assert.equal(matched[0].storeLatitude, null);
+  assert.equal(matched[0].storeLongitude, null);
+});
+
+test("fallbackAddress formats chain and city variants", () => {
+  assert.equal(fallbackAddress("HOFER", "Wien"), "Filialangebot – HOFER nicht in Ihrer Nähe (Wien)");
+  assert.equal(fallbackAddress("HOFER", "   "), "Filialangebot – HOFER nicht in Ihrer Nähe");
+  assert.equal(fallbackAddress(null, "Wien"), "Aktuelles Prospekt-Angebot");
+});
+
+test("matchOffers keeps unknown chains with publisher name", () => {
+  const testOffer = offer({ id: "test3", brand: "Lindemans", title: "Kriek", publisherName: "Metzgerei Müller", chain: null, price: 12.99, formattedPrice: "12,99 €", pricePerLiter: 2.6 });
+  const stores = [
+    { id: "billa1", name: "BILLA City", address: "Kärntner Straße 10, 1010 Wien", latitude: 48.208, longitude: 16.372, distanceMeters: 250, chain: "BILLA" }
+  ];
+  const matched = matchOffers([testOffer], stores, "unit");
+  assert.equal(matched.length, 1);
+  assert.equal(matched[0].storeName, "Metzgerei Müller");
+  assert.equal(matched[0].storeAddress, "Aktuelles Prospekt-Angebot");
+  assert.equal(matched[0].distanceMeters, null);
+});
+
+test("expired offers are dropped", () => {
+  const expired = offer({ id: "old", validUntil: new Date(Date.now() - 3600_000).toISOString() });
+  assert.ok(matchOffers([expired], [], "unit").length === 0);
+  // Offers without an end date stay live.
+  const openEnded = offer({ id: "open", validUntil: null });
+  assert.equal(matchOffers([openEnded], [], "unit").length, 1);
+});
+
+test("pure beer offers are preferred, non-pure kept when alone", () => {
+  const radler = offer({ id: "radler", publisherName: "Lidl", chain: "LIDL", isPureBeer: false, price: 0.6, formattedPrice: "0,60 €", pricePerLiter: 1.94 });
+  const beer = offer({ id: "beer", publisherName: "HOFER", chain: "HOFER", price: 0.49, formattedPrice: "0,49 €", pricePerLiter: 0.98 });
+  assert.deepEqual(matchOffers([radler, beer], [], "unit").map((entry) => entry.id), ["beer"]);
+  assert.deepEqual(matchOffers([radler], [], "unit").map((entry) => entry.id), ["radler"]);
+});
+
+test("sortDeals sorts by unit price then distance, or by liter price then price", () => {
+  const deals = [
+    { id: "a", price: 1.0, pricePerLiter: 2.0, distanceMeters: 500 },
+    { id: "b", price: 1.0, pricePerLiter: 1.5, distanceMeters: 200 },
+    { id: "c", price: 0.9, pricePerLiter: null, distanceMeters: null },
+    { id: "d", price: 0.9, pricePerLiter: 1.8, distanceMeters: 900 }
+  ];
+  // Equal prices are ordered by distance (unknown distance last).
+  assert.deepEqual(sortDeals(deals, "unit").map((entry) => entry.id), ["d", "c", "b", "a"]);
+  assert.deepEqual(sortDeals(deals, "liter").map((entry) => entry.id), ["b", "d", "a", "c"]);
+
+  // Fully equal deals keep a stable order regardless of the previous sort mode.
+  const tied = [
+    { id: "1", beerBrand: "Zwettler Export", price: 0.66, pricePerLiter: 1.32, storeName: "METRO", distanceMeters: null },
+    { id: "2", beerBrand: "Puntigamer Märzen", price: 0.66, pricePerLiter: 1.32, storeName: "METRO", distanceMeters: null },
+    { id: "3", beerBrand: "Egger Bier", price: 0.66, pricePerLiter: 1.32, storeName: "METRO", distanceMeters: null }
+  ];
+  const byUnit = sortDeals(tied, "unit").map((entry) => entry.id);
+  const viaLiter = sortDeals(sortDeals(tied, "liter"), "unit").map((entry) => entry.id);
+  assert.deepEqual(viaLiter, byUnit);
+  assert.deepEqual(byUnit, ["3", "2", "1"]);
+});
+
+test("non-beer bakery items sharing beer keywords are filtered out", () => {
+  const sample = {
+    totalResults: 1,
+    results: [
+      {
+        id: 99,
+        brand: { name: "Spar" },
+        product: { name: "Weizenmehl" },
+        advertisers: [{ name: "SPAR" }],
+        description: "versch. Sorten, 1 kg",
+        categories: [{ name: "Grundnahrungsmittel" }],
+        price: 0.62,
+        referencePrice: 0.62,
+        volume: 1.0,
+        quantity: 1.0,
+        unit: { shortName: "kg" }
+      }
+    ]
+  };
+  assert.ok(parseMarktguruSearchJSON(sample).offers.length === 0);
+});
+
+test("Austrian postal code resolution", () => {
+  assert.equal(resolvedPostalCode("8010", "Graz"), "8010");
+  assert.equal(resolvedPostalCode("", "Graz"), "8010");
+  assert.equal(resolvedPostalCode("  ", "Linz"), "4020");
+  assert.equal(resolvedPostalCode("", "Salzburg"), "5020");
+  assert.equal(resolvedPostalCode("", "Irgendwo"), "1010");
+  assert.equal(resolvedPostalCode("", "St. Pölten"), "3100");
+  assert.equal(fallbackPostalCode("Wiener Neustadt"), "2700");
+  assert.equal(fallbackPostalCode("Klagenfurt am Wörthersee"), "9020");
+  assert.equal(fallbackPostalCode("Linz-Land"), "4020");
+});
+
+test("web config extraction from homepage HTML", () => {
+  const html =
+    '<html><script type="application/json">{"config":{"apiHostAddress":"api.marktguru.at","apiKey":"abc","clientKey":"def"}}</script></html>';
+  const config = extractWebConfig(html);
+  assert.equal(config.apiHostAddress, "api.marktguru.at");
+  assert.equal(config.apiKey, "abc");
+  assert.equal(config.clientKey, "def");
+});
+
+test("credentials refresh the client key and fall back on errors", async () => {
+  resetCredentialCache();
+  const calls = [];
+  const fetchImpl = async (url, options = {}) => {
+    calls.push({ url, options });
+    return {
+      ok: true,
+      headers: new Headers({ "x-clientkey": "freshClientKey=" }),
+      json: async () => ({ totalResults: 0, results: [] })
+    };
+  };
+  const credentials = await getMarktguruCredentials(fetchImpl);
+  assert.equal(credentials.clientKey, "freshClientKey=");
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /\/api\/v1\/configurations\/web$/);
+  assert.equal(calls[0].options.headers["x-apikey"], credentials.apiKey);
+
+  // Second call is served from cache.
+  await getMarktguruCredentials(fetchImpl);
+  assert.equal(calls.length, 1);
+
+  resetCredentialCache();
+  const failingFetch = async () => {
+    throw new Error("offline");
+  };
+  const fallback = await getMarktguruCredentials(failingFetch);
+  assert.ok(fallback.clientKey.length > 10);
+  assert.equal(fallback.host, "api.marktguru.at");
+  resetCredentialCache();
+});
+
+test("fetchLiveOffers queries all search terms, uses zip code and deduplicates", async () => {
+  resetCredentialCache();
+  const requests = [];
+  const goeser = {
+    id: 3,
+    brand: { name: "Gösser" },
+    product: { name: "Märzen" },
+    advertisers: [{ name: "BILLA" }],
+    description: "20 x 0,5 l",
+    categories: [{ name: "Bier" }],
+    price: 13.8,
+    referencePrice: 1.38,
+    volume: 0.5,
+    quantity: 20.0,
+    unit: { shortName: "l" },
+    validityDates: [{ to: VALID_UNTIL }]
+  };
+  const fetchImpl = async (url, options = {}) => {
+    if (url.endsWith("/api/v1/configurations/web")) {
+      return { ok: true, headers: new Headers({ "x-clientkey": "dynamicKey" }) };
+    }
+    requests.push({ url, options });
+    const parsed = new URL(url);
+    const term = parsed.searchParams.get("q");
+    let results = [];
+    if (term === "Bier" || term === "Märzen") results = [goeser];
+    if (term === "Weizen") results = [{ ...goeser, id: 77, product: { name: "Weizenmehl" }, categories: [{ name: "Grundnahrungsmittel" }] }];
+    return {
+      ok: true,
+      headers: new Headers(),
+      json: async () => ({ totalResults: results.length, results })
+    };
+  };
+
+  const offers = await fetchLiveOffers({ city: "Wien", postalCode: "", fetchImpl });
+  assert.equal(requests.length, 6);
+  for (const entry of requests) {
+    const parsed = new URL(entry.url);
+    assert.equal(parsed.searchParams.get("zipCode"), "1010");
+    assert.equal(parsed.searchParams.get("limit"), "100");
+    assert.equal(parsed.searchParams.get("offset"), "0");
+    assert.equal(entry.options.headers["X-ApiKey"], "pCcm1AVCYa6Gx0ir8zmMbj755T0JDRLjrL4AXZ4n2HQ=");
+    assert.equal(entry.options.headers["X-ClientKey"], "dynamicKey");
+  }
+  assert.equal(offers.length, 1);
+  assert.equal(offers[0].id, "3");
+  resetCredentialCache();
+});
+
+test("fetchLiveOffers paginates until totalResults is reached", async () => {
+  resetCredentialCache();
+  const offsets = [];
+  const makeItem = (id) => ({
+    id,
+    brand: { name: "Stiegl" },
+    product: { name: `Bier ${id}` },
+    advertisers: [{ name: "SPAR" }],
+    description: "0,5 l",
+    categories: [{ name: "Bier" }],
+    price: 1.0 + id * 0.01,
+    referencePrice: 2.0 + id * 0.02,
+    unit: { shortName: "l" },
+    validityDates: [{ to: VALID_UNTIL }]
+  });
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/api/v1/configurations/web")) {
+      return { ok: true, headers: new Headers() };
+    }
+    const parsed = new URL(url);
+    const term = parsed.searchParams.get("q");
+    const offset = Number(parsed.searchParams.get("offset"));
+    if (term !== "Bier") {
+      return { ok: true, json: async () => ({ totalResults: 0, results: [] }) };
+    }
+    offsets.push(offset);
+    const results = offset === 0 ? [makeItem(1), makeItem(2)] : [makeItem(3)];
+    return { ok: true, json: async () => ({ totalResults: 101, results }) };
+  };
+  const offers = await fetchLiveOffers({ city: "Graz", fetchImpl });
+  assert.deepEqual(offsets, [0, 100]);
+  assert.deepEqual(offers.map((entry) => entry.id).sort(), ["1", "2", "3"]);
+  resetCredentialCache();
+});

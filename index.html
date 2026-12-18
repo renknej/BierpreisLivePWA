@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>BierpreisLive – Günstigstes Bier in Österreich</title>
+  <meta name="description" content="Finde die günstigsten aktuellen Bier-Angebote in österreichischen Supermärkten und die nächste Filiale in deiner Nähe.">
+  <meta name="theme-color" content="#f7f0df">
+  <meta name="color-scheme" content="light">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="BierpreisLive">
+
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <canvas id="beer-bg" aria-hidden="true"></canvas>
+
+  <div class="app">
+    <div class="stage">
+      <section class="hero-col" aria-label="Bestes Angebot">
+        <header id="store-header" class="store-header"></header>
+        <div id="stale-notice" class="stale-notice" role="status" hidden></div>
+        <div class="hero-spacer"></div>
+        <section id="hero" class="hero"></section>
+        <div class="hero-spacer"></div>
+      </section>
+
+      <section id="deals-col" class="deals-col" aria-label="Weitere Angebote">
+        <h2 class="deals-heading">Weitere Angebote</h2>
+        <div id="deals-list" class="deals-list"></div>
+        <footer class="controls">
+          <div class="sort-group" role="group" aria-label="Sortierung">
+            <button type="button" class="sort-pill" data-sort="unit" aria-pressed="true">Preis</button>
+            <button type="button" class="sort-pill" data-sort="liter" aria-pressed="false">€/Liter</button>
+          </div>
+          <span class="controls-spacer"></span>
+          <button type="button" id="refresh-button" class="refresh-button" aria-label="Angebote aktualisieren"></button>
+        </footer>
+      </section>
+    </div>
+  </div>
+
+  <div id="sr-status" class="visually-hidden" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <div class="noscript">
+      <p>BierpreisLive benötigt JavaScript, um aktuelle Bier-Angebote zu laden.</p>
+    </div>
+  </noscript>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
