@@ -33,6 +33,12 @@ Weitere Screenshots: [Querformat Smartphone](docs/screenshots/landscape-phone.pn
   in zwei Spalten (Querformat / breite Fenster).
 - **Sortierung:** „Preis“ (Stückpreis, dann Entfernung) oder „€/Liter“
   (Literpreis, dann Stückpreis) – sofortiges Umsortieren ohne Neuladen.
+- **Lieblingsmarke:** kuratierte Vorschläge österreichischer & beliebter
+  Supermarkt-Biermarken (plus Live-Anzahl im Angebot und freie Suche) als Favorit
+  speicherbar (`bierpreislive.favoriteBrand.v1`). Die Lieblingsmarke wird bei
+  marktguru.at zuerst gesucht und oben als Hero-Angebot angezeigt – günstigere
+  Alternativen anderer Marken bleiben in „Weitere Angebote“ weiterhin sichtbar
+  (mit Badge „Günstiger“).
 - **Routing:** Tippen auf Kopfzeile oder Angebotskarte öffnet Google Maps mit
   Routendetails zur Filiale; ohne echte Filiale wird eine Standortsuche (Kette + Ort)
   geöffnet.
@@ -130,7 +136,7 @@ und keine kostenpflichtigen Dienste.
   `display: standalone`, Theme `#f7f0df`, Hintergrund `#b85c05`, Icons
   `icons/icon-192.png`, `icons/icon-512.png`, `icons/icon-maskable-512.png`
   (erzeugt aus dem iOS-App-Icon).
-- **`sw.js`** (`bierpreislive-v1`): precacht die App-Shell (HTML, CSS, JS, Manifest,
+- **`sw.js`** (`bierpreislive-v2`): precacht die App-Shell (HTML, CSS, JS, Manifest,
   Icons), holt same-origin GET-Anfragen network-first mit Cache-Update und fällt bei
   Netzfehlern auf den Cache zurück; Navigationen liefern offline das gecachte
   `index.html`. `/api/stores` wird nie gecacht.

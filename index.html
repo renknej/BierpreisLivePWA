@@ -39,12 +39,35 @@
             <button type="button" class="sort-pill" data-sort="unit" aria-pressed="true">Preis</button>
             <button type="button" class="sort-pill" data-sort="liter" aria-pressed="false">€/Liter</button>
           </div>
+          <button type="button" id="brand-button" class="brand-button"
+            aria-haspopup="dialog" aria-expanded="false" aria-controls="brand-dialog"></button>
           <span class="controls-spacer"></span>
           <button type="button" id="refresh-button" class="refresh-button" aria-label="Angebote aktualisieren"></button>
         </footer>
       </section>
     </div>
   </div>
+
+  <dialog id="brand-dialog" class="brand-dialog" aria-labelledby="brand-dialog-title">
+    <div class="brand-dialog-panel">
+      <div class="brand-dialog-header">
+        <div>
+          <h2 id="brand-dialog-title" class="brand-dialog-title">Lieblingsmarke</h2>
+          <p class="brand-dialog-subtitle">Wird zuerst gesucht und oben angezeigt – günstigere Alternativen bleiben sichtbar.</p>
+        </div>
+        <button type="button" id="brand-dialog-close" class="brand-dialog-close" aria-label="Schließen"></button>
+      </div>
+
+      <form id="brand-search-form" class="brand-search-form" autocomplete="off">
+        <input id="brand-search-input" class="brand-search-input" type="search"
+          placeholder="Marke suchen…" enterkeyhint="done"
+          aria-label="Biermarke suchen oder eingeben">
+        <button type="submit" id="brand-search-submit" class="brand-search-submit">Wählen</button>
+      </form>
+
+      <div id="brand-dialog-body" class="brand-dialog-body"></div>
+    </div>
+  </dialog>
 
   <div id="sr-status" class="visually-hidden" role="status" aria-live="polite"></div>
 

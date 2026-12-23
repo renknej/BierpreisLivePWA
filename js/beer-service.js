@@ -462,9 +462,146 @@ export function parseMarktguruSearchJSON(data) {
   }
 }
 
+// MARK: - Beer brand suggestions & matching
+
+/**
+ * Curated beer brands commonly promoted on marktguru.at in Austria and well
+ * suited as dedicated search queries.
+ */
+export const SUGGESTED_BEER_BRANDS = Object.freeze([
+  // Top-Angebotsmarken in Österreich
+  "Gösser",
+  "Stiegl",
+  "Schwechater",
+  "Wieselburger",
+  "Puntigamer",
+  "Zipfer",
+  "Ottakringer",
+  "Egger",
+  "Hirter",
+  "Zwettler",
+  "Kaiser",
+  // Weitere österreichische & regionale Marken
+  "Murauer",
+  "Villacher",
+  "Schladminger",
+  "Pittinger",
+  "Freistädter",
+  "Fohrenburger",
+  "Mohren",
+  // Beliebte internationale Marken im Supermarkt
+  "Corona",
+  "Heineken",
+  "Budweiser",
+  "Franziskaner",
+  "Paulaner",
+  "Erdinger",
+  "Augustiner"
+]);
+
+/** Normalizes a brand name or query for umlaut- and case-insensitive matching. */
+export function normalizeBrandQuery(value) {
+  return String(value ?? "")
+    .toLowerCase()
+    .trim()
+    .replaceAll("ä", "ae")
+    .replaceAll("ö", "oe")
+    .replaceAll("ü", "ue")
+    .replaceAll("ß", "ss")
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * Returns true if a deal or offer matches the chosen favorite brand.
+ * Matches whole words so e.g. "Corona" matches "Corona Extra" and
+ * "Budweiser" matches "Budweiser Budvar (CZ)".
+ */
+export function dealMatchesBrand(deal, favoriteBrand) {
+  const needle = normalizeBrandQuery(favoriteBrand);
+  if (!needle) return false;
+  const brandField = normalizeBrandQuery(deal?.brand ?? "");
+  const displayField = normalizeBrandQuery(deal?.beerBrand ?? "");
+  if (!brandField && !displayField) return false;
+  if (brandField && containsWord(brandField, needle)) return true;
+  return Boolean(displayField) && containsWord(displayField, needle);
+}
+
+/** Returns true when `deal` is strictly cheaper than `reference` under `sortMode`. */
+export function isCheaperThan(deal, reference, sortMode = "unit") {
+  if (!deal || !reference) return false;
+  if (sortMode === "liter") {
+    if (deal.pricePerLiter == null || reference.pricePerLiter == null) return false;
+    return comparePrice(deal.pricePerLiter, reference.pricePerLiter) < 0;
+  }
+  return comparePrice(deal.price, reference.price) < 0;
+}
+
+/**
+ * Builds the list of brand suggestions merged with brands found in live deals,
+ * along with offer counts for each brand.
+ */
+export function collectAvailableBrands(deals = [], suggested = SUGGESTED_BEER_BRANDS) {
+  const counts = new Map();
+  const displayNames = new Map();
+
+  for (const name of suggested) {
+    const trimmed = String(name ?? "").trim();
+    const key = normalizeBrandQuery(trimmed);
+    if (!key || displayNames.has(key)) continue;
+    displayNames.set(key, trimmed);
+    counts.set(key, 0);
+  }
+
+  for (const deal of deals) {
+    const rawBrand = String(deal?.brand ?? "").trim();
+    const key = normalizeBrandQuery(rawBrand);
+    if (rawBrand && key) {
+      let matchedAny = false;
+      for (const suggestedKey of displayNames.keys()) {
+        if (containsWord(key, suggestedKey)) {
+          counts.set(suggestedKey, (counts.get(suggestedKey) ?? 0) + 1);
+          matchedAny = true;
+        }
+      }
+      if (!matchedAny) {
+        displayNames.set(key, rawBrand);
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    } else if (deal?.beerBrand) {
+      const displayKey = normalizeBrandQuery(deal.beerBrand);
+      for (const suggestedKey of displayNames.keys()) {
+        if (containsWord(displayKey, suggestedKey)) {
+          counts.set(suggestedKey, (counts.get(suggestedKey) ?? 0) + 1);
+        }
+      }
+    }
+  }
+
+  return [...displayNames.entries()].map(([key, name]) => ({
+    name,
+    key,
+    count: counts.get(key) ?? 0
+  }));
+}
+
 // MARK: - Live search
 
 export const SEARCH_TERMS = ["Bier", "Pils", "Weizen", "Märzen", "Helles", "Lager"];
+
+/**
+ * Returns the marktguru search terms with an optional favorite brand placed
+ * first (deduplicated case-/umlaut-insensitively).
+ */
+export function buildSearchTerms(favoriteBrand = "") {
+  const trimmed = String(favoriteBrand ?? "").trim();
+  if (!trimmed) return [...SEARCH_TERMS];
+  const favKey = normalizeBrandQuery(trimmed);
+  const terms = [trimmed];
+  for (const term of SEARCH_TERMS) {
+    if (normalizeBrandQuery(term) !== favKey) terms.push(term);
+  }
+  return terms;
+}
 
 async function fetchOffers(fetchImpl, term, zipCode, credentials) {
   const collected = [];
@@ -506,11 +643,12 @@ async function fetchOffers(fetchImpl, term, zipCode, credentials) {
 }
 
 /** Concurrently fetches beer offers from the Austrian marktguru.at catalog. */
-export async function fetchLiveOffers({ city = "", postalCode = "", fetchImpl = fetch } = {}) {
+export async function fetchLiveOffers({ city = "", postalCode = "", favoriteBrand = "", fetchImpl = fetch } = {}) {
   const zip = resolvedPostalCode(postalCode, city);
   const credentials = await getMarktguruCredentials(fetchImpl);
+  const terms = buildSearchTerms(favoriteBrand);
   const results = await Promise.all(
-    SEARCH_TERMS.map((term) => fetchOffers(fetchImpl, term, zip, credentials))
+    terms.map((term) => fetchOffers(fetchImpl, term, zip, credentials))
   );
   const allOffers = results.flat();
 
@@ -540,7 +678,7 @@ export async function fetchLiveOffers({ city = "", postalCode = "", fetchImpl = 
 // MARK: - Matching
 
 /** Matches internet beer offers to the nearest real physical store for each retailer chain. */
-export function matchOffers(offers, nearbyStores, sortMode = "unit", cityName = "") {
+export function matchOffers(offers, nearbyStores, sortMode = "unit", cityName = "", favoriteBrand = "") {
   // Drop expired offers up front — their prices no longer reflect any real deal.
   const now = Date.now();
   const liveOffers = offers.filter((offer) => {
@@ -566,6 +704,7 @@ export function matchOffers(offers, nearbyStores, sortMode = "unit", cityName = 
         );
         matched.push({
           id: `${offer.id}-${nearestStore.id}`,
+          brand: offer.brand,
           beerBrand: offerDisplayName(offer),
           price: offer.price,
           formattedPrice: offer.formattedPrice,
@@ -581,6 +720,7 @@ export function matchOffers(offers, nearbyStores, sortMode = "unit", cityName = 
       } else {
         matched.push({
           id: offer.id,
+          brand: offer.brand,
           beerBrand: offerDisplayName(offer),
           price: offer.price,
           formattedPrice: offer.formattedPrice,
@@ -597,6 +737,7 @@ export function matchOffers(offers, nearbyStores, sortMode = "unit", cityName = 
     } else {
       matched.push({
         id: offer.id,
+        brand: offer.brand,
         beerBrand: offerDisplayName(offer),
         price: offer.price,
         formattedPrice: offer.formattedPrice,
@@ -611,7 +752,7 @@ export function matchOffers(offers, nearbyStores, sortMode = "unit", cityName = 
       });
     }
   }
-  return matched.sort(dealComparator(sortMode));
+  return sortDeals(matched, sortMode, favoriteBrand);
 }
 
 function comparePrice(lhs, rhs) {
@@ -647,8 +788,20 @@ function dealComparator(sortMode) {
   };
 }
 
-export function sortDeals(deals, sortMode) {
-  return [...deals].sort(dealComparator(sortMode));
+/**
+ * Sorts deals by `sortMode` ("unit" or "liter"). When `favoriteBrand` is set
+ * and matches at least one deal, the cheapest matching deal is promoted to the
+ * top (Hero) while all remaining deals stay sorted by price/liter so cheaper
+ * alternative brands remain immediately visible.
+ */
+export function sortDeals(deals, sortMode, favoriteBrand = "") {
+  const sorted = [...deals].sort(dealComparator(sortMode));
+  const trimmedFavorite = String(favoriteBrand ?? "").trim();
+  if (!trimmedFavorite) return sorted;
+  const favIndex = sorted.findIndex((deal) => dealMatchesBrand(deal, trimmedFavorite));
+  if (favIndex <= 0) return sorted;
+  const [favoriteHero] = sorted.splice(favIndex, 1);
+  return [favoriteHero, ...sorted];
 }
 
 export function fallbackAddress(chain, cityName = "") {

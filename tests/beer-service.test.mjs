@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  buildSearchTerms,
   classifyChain,
+  collectAvailableBrands,
+  dealMatchesBrand,
   estimatePricePerLiter,
   extractWebConfig,
   fallbackAddress,
@@ -12,14 +15,17 @@ import {
   formatEuro,
   formatPricePerLiter,
   getMarktguruCredentials,
+  isCheaperThan,
   matchOffers,
+  normalizeBrandQuery,
   offerDisplayName,
   parseMarktguruSearchJSON,
   parseNumericPrice,
   parsePricePerLiter,
   resetCredentialCache,
   resolvedPostalCode,
-  sortDeals
+  sortDeals,
+  SUGGESTED_BEER_BRANDS
 } from "../js/beer-service.js";
 
 const VALID_UNTIL = "2099-12-24T22:59:59.000Z";
@@ -481,5 +487,111 @@ test("fetchLiveOffers paginates until totalResults is reached", async () => {
   const offers = await fetchLiveOffers({ city: "Graz", fetchImpl });
   assert.deepEqual(offsets, [0, 100]);
   assert.deepEqual(offers.map((entry) => entry.id).sort(), ["1", "2", "3"]);
+  resetCredentialCache();
+});
+
+test("buildSearchTerms prioritizes favorite brand and deduplicates", () => {
+  assert.deepEqual(buildSearchTerms(""), ["Bier", "Pils", "Weizen", "Märzen", "Helles", "Lager"]);
+  assert.deepEqual(buildSearchTerms("Gösser"), [
+    "Gösser",
+    "Bier",
+    "Pils",
+    "Weizen",
+    "Märzen",
+    "Helles",
+    "Lager"
+  ]);
+  // Umlaut-/case-insensitive deduplication against generic terms.
+  assert.deepEqual(buildSearchTerms("maerzen"), [
+    "maerzen",
+    "Bier",
+    "Pils",
+    "Weizen",
+    "Helles",
+    "Lager"
+  ]);
+});
+
+test("normalizeBrandQuery and dealMatchesBrand support umlauts and multi-word brands", () => {
+  assert.equal(normalizeBrandQuery("  Gösser  "), "goesser");
+  assert.equal(normalizeBrandQuery("Freistädter"), "freistaedter");
+
+  assert.equal(dealMatchesBrand({ brand: "Gösser", beerBrand: "Gösser Märzen" }, "goesser"), true);
+  assert.equal(dealMatchesBrand({ brand: "Corona Extra", beerBrand: "Corona Extra" }, "Corona"), true);
+  assert.equal(dealMatchesBrand({ brand: "Budweiser Budvar (CZ)", beerBrand: "Budweiser Budvar (CZ)" }, "Budweiser"), true);
+  // Older cached deals without explicit `brand` fall back to `beerBrand`.
+  assert.equal(dealMatchesBrand({ beerBrand: "Stiegl Goldbräu" }, "stiegl"), true);
+  assert.equal(dealMatchesBrand({ brand: "Schwechater", beerBrand: "Schwechater Bier" }, "Stiegl"), false);
+  assert.equal(dealMatchesBrand({ brand: "Schwechater", beerBrand: "Schwechater Bier" }, ""), false);
+});
+
+test("sortDeals promotes favorite hero while keeping cheaper alternatives visible", () => {
+  const deals = [
+    { id: "schwechater", brand: "Schwechater", beerBrand: "Schwechater Bier", price: 0.49, pricePerLiter: 0.98, distanceMeters: 300 },
+    { id: "egger", brand: "Egger", beerBrand: "Egger Märzen", price: 0.59, pricePerLiter: 1.18, distanceMeters: 150 },
+    { id: "goesser-dear", brand: "Gösser", beerBrand: "Gösser Zwickl", price: 1.19, pricePerLiter: 2.38, distanceMeters: 200 },
+    { id: "goesser-best", brand: "Gösser", beerBrand: "Gösser Märzen", price: 0.74, pricePerLiter: 1.48, distanceMeters: 150 }
+  ];
+
+  // Unit price: cheapest Gösser becomes hero, cheaper alternatives stay right behind it.
+  const byUnit = sortDeals(deals, "unit", "Gösser");
+  assert.deepEqual(byUnit.map((d) => d.id), ["goesser-best", "schwechater", "egger", "goesser-dear"]);
+  assert.equal(isCheaperThan(byUnit[1], byUnit[0], "unit"), true);
+  assert.equal(isCheaperThan(byUnit[2], byUnit[0], "unit"), true);
+  assert.equal(isCheaperThan(byUnit[3], byUnit[0], "unit"), false);
+
+  // Toggling unit -> liter -> unit stays deterministic.
+  const viaLiter = sortDeals(sortDeals(deals, "liter", "Gösser"), "unit", "Gösser");
+  assert.deepEqual(viaLiter.map((d) => d.id), byUnit.map((d) => d.id));
+
+  // Missing favorite falls back cleanly to cheapest overall.
+  const missingFav = sortDeals(deals, "unit", "Augustiner");
+  assert.deepEqual(missingFav.map((d) => d.id), ["schwechater", "egger", "goesser-best", "goesser-dear"]);
+});
+
+test("matchOffers stores brand field and prioritizes favoriteBrand", () => {
+  const offers = [
+    offer({ id: "cheap", brand: "Schwechater", title: "Bier", publisherName: "HOFER", chain: "HOFER", price: 0.49, formattedPrice: "0,49 €", pricePerLiter: 0.98 }),
+    offer({ id: "fav", brand: "Gösser", title: "Märzen", publisherName: "BILLA", chain: "BILLA", price: 0.74, formattedPrice: "0,74 €", pricePerLiter: 1.48 })
+  ];
+  const matched = matchOffers(offers, [], "unit", "Wien", "Gösser");
+  assert.equal(matched[0].id, "fav");
+  assert.equal(matched[0].brand, "Gösser");
+  assert.equal(matched[1].id, "cheap");
+  assert.equal(matched[1].brand, "Schwechater");
+});
+
+test("collectAvailableBrands merges suggestions with live brands and counts offers", () => {
+  assert.ok(SUGGESTED_BEER_BRANDS.includes("Gösser"));
+  assert.ok(SUGGESTED_BEER_BRANDS.includes("Stiegl"));
+  const brands = collectAvailableBrands([
+    { brand: "Gösser", beerBrand: "Gösser Märzen" },
+    { brand: "Gösser", beerBrand: "Gösser Gold" },
+    { brand: "Corona Extra", beerBrand: "Corona Extra" },
+    { brand: "Bergkönig", beerBrand: "Bergkönig" }
+  ]);
+  const goesser = brands.find((b) => b.name === "Gösser");
+  const corona = brands.find((b) => b.name === "Corona");
+  const bergkoenig = brands.find((b) => b.name === "Bergkönig");
+  assert.equal(goesser.count, 2);
+  assert.equal(corona.count, 1);
+  assert.equal(bergkoenig.count, 1);
+});
+
+test("fetchLiveOffers queries favoriteBrand first", async () => {
+  resetCredentialCache();
+  const queriedTerms = [];
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/api/v1/configurations/web")) {
+      return { ok: true, headers: new Headers() };
+    }
+    const parsed = new URL(url);
+    queriedTerms.push(parsed.searchParams.get("q"));
+    return { ok: true, json: async () => ({ totalResults: 0, results: [] }) };
+  };
+  await fetchLiveOffers({ city: "Wien", postalCode: "1010", favoriteBrand: "Ottakringer", fetchImpl });
+  assert.equal(queriedTerms[0], "Ottakringer");
+  assert.ok(queriedTerms.includes("Bier"));
+  assert.equal(queriedTerms.length, 7);
   resetCredentialCache();
 });

@@ -3,10 +3,14 @@
  */
 
 import {
+  collectAvailableBrands,
+  dealMatchesBrand,
   fetchLiveOffers,
   formatDistance,
+  isCheaperThan,
   matchOffers,
   NoOffersFoundError,
+  normalizeBrandQuery,
   sortDeals
 } from "./beer-service.js";
 import {
@@ -19,6 +23,7 @@ import {
 import { initBeerBackground } from "./background.js";
 
 const CACHE_KEY = "bierpreislive.cache.v1";
+const FAVORITE_BRAND_KEY = "bierpreislive.favoriteBrand.v1";
 
 const ICONS = {
   store:
@@ -26,7 +31,13 @@ const ICONS = {
   directions:
     '<svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M21.71 11.29l-9-9c-.39-.39-1.02-.39-1.41 0l-9 9c-.39.39-.39 1.02 0 1.41l9 9c.39.39 1.02.39 1.41 0l9-9c.39-.38.39-1.02 0-1.41zM14 14.5V12h-4v3H8v-4c0-.55.45-1 1-1h5V7.5l3.5 3.5-3.5 3.5z"/></svg>',
   refresh:
-    '<svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>'
+    '<svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>',
+  star:
+    '<svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>',
+  starOutline:
+    '<svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z"/></svg>',
+  close:
+    '<svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>'
 };
 
 const state = {
@@ -37,6 +48,7 @@ const state = {
   postalCode: DEFAULT_POSTAL_CODE,
   isUsingFallbackLocation: false,
   sortMode: "unit",
+  favoriteBrand: "",
   staleNotice: null,
   lastUpdated: null
 };
@@ -96,6 +108,23 @@ function saveCache() {
   }
 }
 
+function loadFavoriteBrand() {
+  try {
+    return String(window.localStorage.getItem(FAVORITE_BRAND_KEY) ?? "").trim();
+  } catch {
+    return "";
+  }
+}
+
+function saveFavoriteBrand(brand) {
+  try {
+    if (brand) window.localStorage.setItem(FAVORITE_BRAND_KEY, brand);
+    else window.localStorage.removeItem(FAVORITE_BRAND_KEY);
+  } catch {
+    // Storage may be unavailable (private mode); preference stays in memory.
+  }
+}
+
 function announce(message) {
   const region = document.getElementById("sr-status");
   if (region) region.textContent = message;
@@ -103,7 +132,7 @@ function announce(message) {
 
 /** Applies the last successfully cached result and marks it as stale. */
 function applyCachedDeals(cached) {
-  state.deals = sortDeals(cached.deals, state.sortMode);
+  state.deals = sortDeals(cached.deals, state.sortMode, state.favoriteBrand);
   state.cityName = cached.location?.cityName ?? state.cityName;
   state.postalCode = cached.location?.postalCode ?? state.postalCode;
   state.isUsingFallbackLocation = Boolean(cached.location?.isUsingFallbackLocation);
@@ -166,11 +195,20 @@ function renderHeader() {
   }
 }
 
+function hasFavoriteMatch() {
+  return Boolean(state.favoriteBrand) && state.deals.some((deal) => dealMatchesBrand(deal, state.favoriteBrand));
+}
+
 function renderStaleNotice() {
   const notice = document.getElementById("stale-notice");
   if (!notice) return;
-  if (state.staleNotice) {
-    notice.textContent = state.staleNotice;
+  const parts = [];
+  if (state.staleNotice) parts.push(state.staleNotice);
+  if (!state.isLoading && state.favoriteBrand && state.deals.length > 0 && !hasFavoriteMatch()) {
+    parts.push(`Kein Angebot für ${state.favoriteBrand} – günstigstes Bier wird angezeigt`);
+  }
+  if (parts.length > 0) {
+    notice.textContent = parts.join(" · ");
     notice.hidden = false;
   } else {
     notice.textContent = "";
@@ -184,15 +222,20 @@ function renderHero() {
   const deal = state.deals[0];
 
   if (deal) {
+    const isFav = Boolean(state.favoriteBrand) && dealMatchesBrand(deal, state.favoriteBrand);
     hero.innerHTML = `
+      ${isFav ? `<div class="hero-favorite-badge">${ICONS.star}<span>Lieblingsmarke</span></div>` : ""}
       <div class="hero-brand">${escapeHtml(deal.beerBrand)}</div>
       <div class="hero-price">${escapeHtml(deal.formattedPrice)}</div>
       ${deal.unitDetails ? `<div class="hero-unit">${escapeHtml(deal.unitDetails)}</div>` : ""}`;
   } else if (state.isLoading) {
+    const loadingText = state.favoriteBrand
+      ? `Suche ${state.favoriteBrand} & billigstes Bier…`
+      : "Suche billigsten Bierpreis…";
     hero.innerHTML = `
       <div class="hero-loading">
         <span class="spinner" role="progressbar" aria-label="Angebote werden geladen"></span>
-        <span class="hero-loading-text">Suche billigsten Bierpreis…</span>
+        <span class="hero-loading-text">${escapeHtml(loadingText)}</span>
       </div>`;
   } else if (state.errorMessage) {
     hero.innerHTML = `
@@ -205,13 +248,26 @@ function renderHero() {
   }
 }
 
-function dealCardHtml(deal) {
+function dealCardHtml(deal, heroDeal, heroIsFavorite) {
   const distance = formatDistance(deal.distanceMeters);
+  const isFav = Boolean(state.favoriteBrand) && dealMatchesBrand(deal, state.favoriteBrand);
+  const isCheaper = heroIsFavorite && isCheaperThan(deal, heroDeal, state.sortMode);
+  const labelParts = [
+    `${deal.beerBrand}${isFav ? " (Lieblingsmarke)" : ""}`,
+    `${deal.formattedPrice}${isCheaper ? " (günstiger als Lieblingsmarke)" : ""}`,
+    `bei ${deal.storeName}. Route in Google Maps öffnen`
+  ];
   return `
     <button type="button" class="deal-card" data-deal-id="${escapeHtml(deal.id)}"
-      aria-label="${escapeHtml(`${deal.beerBrand}, ${deal.formattedPrice} bei ${deal.storeName}. Route in Google Maps öffnen`)}">
-      <span class="card-brand">${escapeHtml(deal.beerBrand)}</span>
-      <span class="card-price">${escapeHtml(deal.formattedPrice)}</span>
+      aria-label="${escapeHtml(labelParts.join(", "))}">
+      <span class="card-brand-row">
+        <span class="card-brand">${escapeHtml(deal.beerBrand)}</span>
+        ${isFav ? `<span class="card-fav-star" aria-hidden="true">${ICONS.star}</span>` : ""}
+      </span>
+      <span class="card-price-row">
+        <span class="card-price">${escapeHtml(deal.formattedPrice)}</span>
+        ${isCheaper ? '<span class="card-cheaper-badge">Günstiger</span>' : ""}
+      </span>
       <span class="card-meta">
         <span class="card-icon card-icon-store">${ICONS.store}</span>
         <span class="card-store">${escapeHtml(deal.storeName)}</span>
@@ -225,9 +281,11 @@ function renderDeals() {
   const dealsCol = document.getElementById("deals-col");
   const list = document.getElementById("deals-list");
   if (!dealsCol || !list) return;
+  const heroDeal = state.deals[0];
+  const heroIsFavorite = Boolean(state.favoriteBrand) && heroDeal != null && dealMatchesBrand(heroDeal, state.favoriteBrand);
   const others = state.deals.slice(1, 25);
   dealsCol.classList.toggle("has-others", others.length > 0);
-  list.innerHTML = others.map(dealCardHtml).join("");
+  list.innerHTML = others.map((deal) => dealCardHtml(deal, heroDeal, heroIsFavorite)).join("");
 }
 
 function renderControls() {
@@ -235,6 +293,19 @@ function renderControls() {
     const selected = button.dataset.sort === state.sortMode;
     button.setAttribute("aria-pressed", String(selected));
   });
+  const brandButton = document.getElementById("brand-button");
+  if (brandButton) {
+    const hasFavorite = Boolean(state.favoriteBrand);
+    const label = hasFavorite ? state.favoriteBrand : "Marke";
+    brandButton.classList.toggle("is-active", hasFavorite);
+    brandButton.setAttribute(
+      "aria-label",
+      hasFavorite
+        ? `Lieblingsmarke: ${state.favoriteBrand}. Marke ändern`
+        : "Lieblingsmarke wählen"
+    );
+    brandButton.innerHTML = `${hasFavorite ? ICONS.star : ICONS.starOutline}<span class="brand-button-label">${escapeHtml(label)}</span>`;
+  }
   const refreshButton = document.getElementById("refresh-button");
   if (!refreshButton) return;
   refreshButton.disabled = state.isLoading;
@@ -242,6 +313,133 @@ function renderControls() {
   refreshButton.innerHTML = state.isLoading
     ? '<span class="spinner spinner-small" aria-hidden="true"></span>'
     : ICONS.refresh;
+}
+
+function brandChipHtml({ name, count = 0, selected = false, isAll = false }) {
+  const value = isAll ? "" : name;
+  return `
+    <button type="button" class="brand-chip${selected ? " is-selected" : ""}"
+      data-brand="${escapeHtml(value)}" aria-pressed="${String(selected)}">
+      ${selected ? ICONS.star : ""}
+      <span class="brand-chip-name">${escapeHtml(isAll ? "Alle Marken" : name)}</span>
+      ${!isAll && count > 0 ? `<span class="brand-chip-count">${count}</span>` : ""}
+    </button>`;
+}
+
+function renderBrandDialog() {
+  const body = document.getElementById("brand-dialog-body");
+  const input = document.getElementById("brand-search-input");
+  const submit = document.getElementById("brand-search-submit");
+  const closeButton = document.getElementById("brand-dialog-close");
+  if (closeButton && !closeButton.innerHTML) closeButton.innerHTML = ICONS.close;
+  if (!body) return;
+
+  const query = String(input?.value ?? "").trim();
+  const normalizedQuery = normalizeBrandQuery(query);
+  if (submit) submit.disabled = !query;
+
+  const brands = collectAvailableBrands(state.deals);
+  const favKey = normalizeBrandQuery(state.favoriteBrand);
+  if (favKey && !brands.some((entry) => entry.key === favKey)) {
+    brands.unshift({ name: state.favoriteBrand, key: favKey, count: 0 });
+  }
+
+  const filtered = normalizedQuery
+    ? brands.filter((entry) => entry.key.includes(normalizedQuery))
+    : brands;
+
+  const activeOffers = filtered
+    .filter((entry) => entry.count > 0)
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "de"));
+  const otherBrands = filtered.filter((entry) => entry.count === 0);
+
+  const sections = [];
+
+  if (!normalizedQuery) {
+    sections.push(`
+      <section>
+        <div class="brand-chips">
+          ${brandChipHtml({ name: "Alle Marken", selected: !favKey, isAll: true })}
+        </div>
+      </section>`);
+  }
+
+  if (activeOffers.length > 0) {
+    sections.push(`
+      <section>
+        <h3 class="brand-section-title">Aktuell im Angebot</h3>
+        <div class="brand-chips">
+          ${activeOffers
+            .map((entry) =>
+              brandChipHtml({
+                name: entry.name,
+                count: entry.count,
+                selected: entry.key === favKey
+              })
+            )
+            .join("")}
+        </div>
+      </section>`);
+  }
+
+  if (otherBrands.length > 0) {
+    sections.push(`
+      <section>
+        <h3 class="brand-section-title">${activeOffers.length > 0 ? "Weitere Biermarken" : "Biermarken"}</h3>
+        <div class="brand-chips">
+          ${otherBrands
+            .map((entry) =>
+              brandChipHtml({
+                name: entry.name,
+                count: entry.count,
+                selected: entry.key === favKey
+              })
+            )
+            .join("")}
+        </div>
+      </section>`);
+  }
+
+  if (normalizedQuery && !filtered.some((entry) => entry.key === normalizedQuery)) {
+    sections.push(`
+      <section>
+        <h3 class="brand-section-title">Eigene Suche</h3>
+        <div class="brand-chips">
+          ${brandChipHtml({
+            name: query,
+            count: 0,
+            selected: normalizedQuery === favKey
+          })}
+        </div>
+        ${filtered.length === 0 ? '<p class="brand-empty">Kein Vorschlag gefunden – wähle deine Eingabe direkt als Favorit.</p>' : ""}
+      </section>`);
+  }
+
+  body.innerHTML = sections.join("");
+}
+
+function openBrandDialog() {
+  const dialog = document.getElementById("brand-dialog");
+  const button = document.getElementById("brand-button");
+  const input = document.getElementById("brand-search-input");
+  if (!dialog) return;
+  if (input) input.value = "";
+  renderBrandDialog();
+  if (typeof dialog.showModal === "function") {
+    if (!dialog.open) dialog.showModal();
+  } else {
+    dialog.setAttribute("open", "");
+  }
+  button?.setAttribute("aria-expanded", "true");
+}
+
+function closeBrandDialog() {
+  const dialog = document.getElementById("brand-dialog");
+  const button = document.getElementById("brand-button");
+  if (!dialog) return;
+  if (typeof dialog.close === "function" && dialog.open) dialog.close();
+  else dialog.removeAttribute("open");
+  button?.setAttribute("aria-expanded", "false");
 }
 
 function render() {
@@ -294,7 +492,11 @@ async function refresh() {
       resolved.longitude,
       resolved.city
     ).catch(() => []);
-    const offers = await fetchLiveOffers({ city: resolved.city, postalCode: resolved.postalCode });
+    const offers = await fetchLiveOffers({
+      city: resolved.city,
+      postalCode: resolved.postalCode,
+      favoriteBrand: state.favoriteBrand
+    });
     let stores = await overpassPromise;
     if (stores.length === 0) {
       const chainHints = [...new Set(offers.map((offer) => offer.chain).filter(Boolean))];
@@ -307,7 +509,7 @@ async function refresh() {
       );
     }
 
-    const matched = matchOffers(offers, stores, state.sortMode, resolved.city);
+    const matched = matchOffers(offers, stores, state.sortMode, resolved.city, state.favoriteBrand);
     if (matched.length === 0) throw new NoOffersFoundError();
 
     state.deals = matched;
@@ -352,9 +554,39 @@ function switchSortMode(mode) {
     refresh();
     return;
   }
-  state.deals = sortDeals(state.deals, mode);
+  state.deals = sortDeals(state.deals, mode, state.favoriteBrand);
   saveCache();
   render();
+}
+
+function selectFavoriteBrand(rawBrand) {
+  const trimmed = String(rawBrand ?? "").trim();
+  const normalized = normalizeBrandQuery(trimmed);
+  const canonical = trimmed
+    ? collectAvailableBrands(state.deals).find((entry) => entry.key === normalized)?.name ?? trimmed
+    : "";
+
+  const changed = normalizeBrandQuery(state.favoriteBrand) !== normalizeBrandQuery(canonical);
+  state.favoriteBrand = canonical;
+  saveFavoriteBrand(canonical);
+  closeBrandDialog();
+
+  if (state.deals.length > 0) {
+    state.deals = sortDeals(state.deals, state.sortMode, state.favoriteBrand);
+  }
+  render();
+
+  if (canonical) {
+    announce(`Lieblingsmarke ${canonical} gewählt. ${canonical} wird zuerst berücksichtigt.`);
+    // Trigger a live refresh when online so marktguru.at is queried directly
+    // for the chosen brand as well (not just generic beer keywords).
+    const isOnline = typeof navigator === "undefined" || navigator.onLine !== false;
+    if (changed && isOnline && !state.isLoading) {
+      refresh();
+    }
+  } else {
+    announce("Lieblingsmarke entfernt. Günstigstes Bier aller Marken wird angezeigt.");
+  }
 }
 
 // MARK: - Events & startup
@@ -381,6 +613,30 @@ function bindEvents() {
     button.addEventListener("click", () => switchSortMode(button.dataset.sort));
   });
 
+  document.getElementById("brand-button")?.addEventListener("click", () => openBrandDialog());
+  document.getElementById("brand-dialog-close")?.addEventListener("click", () => closeBrandDialog());
+
+  const brandDialog = document.getElementById("brand-dialog");
+  brandDialog?.addEventListener("click", (event) => {
+    if (event.target === brandDialog) closeBrandDialog();
+  });
+  brandDialog?.addEventListener("close", () => {
+    document.getElementById("brand-button")?.setAttribute("aria-expanded", "false");
+  });
+
+  document.getElementById("brand-search-input")?.addEventListener("input", () => renderBrandDialog());
+  document.getElementById("brand-search-form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const value = document.getElementById("brand-search-input")?.value ?? "";
+    if (value.trim()) selectFavoriteBrand(value);
+  });
+
+  document.getElementById("brand-dialog-body")?.addEventListener("click", (event) => {
+    const chip = event.target.closest(".brand-chip");
+    if (!chip) return;
+    selectFavoriteBrand(chip.dataset.brand ?? "");
+  });
+
   document.getElementById("refresh-button")?.addEventListener("click", () => refresh());
 
   window.addEventListener("online", () => {
@@ -400,10 +656,12 @@ function registerServiceWorker() {
 }
 
 function init() {
+  state.favoriteBrand = loadFavoriteBrand();
   const canvas = document.getElementById("beer-bg");
   if (canvas) initBeerBackground(canvas);
   bindEvents();
   registerServiceWorker();
+  renderControls();
   refresh();
 }
 
