@@ -595,3 +595,118 @@ test("fetchLiveOffers queries favoriteBrand first", async () => {
   assert.equal(queriedTerms.length, 7);
   resetCredentialCache();
 });
+
+// MARK: - Germany (marktguru.de)
+
+test("classifyChain recognises German chains", () => {
+  assert.equal(classifyChain("ALDI NORD"), "ALDI");
+  assert.equal(classifyChain("ALDI SÜD"), "ALDI");
+  assert.equal(classifyChain("EDEKA Center"), "EDEKA");
+  assert.equal(classifyChain("E center"), "EDEKA");
+  assert.equal(classifyChain("Marktkauf"), "MARKTKAUF");
+  assert.equal(classifyChain("REWE City"), "REWE");
+  assert.equal(classifyChain("Kaufland"), "KAUFLAND");
+  assert.equal(classifyChain("Netto Marken-Discount"), "NETTO");
+  assert.equal(classifyChain("NORMA"), "NORMA");
+  assert.equal(classifyChain("Globus"), "GLOBUS");
+  assert.equal(classifyChain("Handelshof"), "HANDELSHOF");
+  assert.equal(classifyChain("trinkgut"), "TRINKGUT");
+  assert.equal(classifyChain("Getränke Hoffmann"), "GETRAENKE_HOFFMANN");
+  assert.equal(classifyChain("Hol'ab! Getränkemarkt"), "HOL_AB");
+  assert.equal(classifyChain("Sparkasse"), null);
+  // Austrian chains keep working.
+  assert.equal(classifyChain("HOFER"), "HOFER");
+  assert.equal(classifyChain("Lidl"), "LIDL");
+});
+
+test("German postal codes are resolved with 5 digits", () => {
+  assert.equal(resolvedPostalCode("80331", "München", "DE"), "80331");
+  assert.equal(resolvedPostalCode("", "München", "DE"), "80331");
+  assert.equal(resolvedPostalCode("", "Köln", "DE"), "50667");
+  assert.equal(resolvedPostalCode("1010", "Irgendwo", "DE"), "10115");
+  assert.equal(fallbackPostalCode("Frankfurt am Main", "DE"), "60311");
+  assert.equal(fallbackPostalCode("Düsseldorf", "DE"), "40213");
+  // Austrian default remains unchanged.
+  assert.equal(resolvedPostalCode("80331", "Wien"), "1010");
+});
+
+test("beer garden furniture is not treated as a beer offer", () => {
+  const { offers } = parseMarktguruSearchJSON({
+    totalResults: 2,
+    results: [
+      {
+        id: 1,
+        brand: { name: "Krombacher" },
+        product: { name: "Pils" },
+        advertisers: [{ name: "Kaufland" }],
+        description: "Kasten 20 x 0,5-l-Fl.",
+        categories: [{ name: "Bier" }],
+        price: 10.99,
+        referencePrice: 1.1,
+        unit: { shortName: "l" },
+        validityDates: [{ to: VALID_UNTIL }]
+      },
+      {
+        id: 2,
+        brand: { name: "" },
+        product: { name: "Bierzeltgarnitur" },
+        advertisers: [{ name: "Höffner" }],
+        description: "Tisch und 2 Bänke",
+        categories: [{ name: "Gartenmöbel" }],
+        price: 89.99,
+        validityDates: [{ to: VALID_UNTIL }]
+      }
+    ]
+  });
+  assert.equal(offers.length, 1);
+  assert.equal(offers[0].chain, "KAUFLAND");
+  assert.equal(offers[0].pricePerLiter, 1.1);
+});
+
+test("fetchLiveOffers uses marktguru.de credentials and German zip for country DE", async () => {
+  resetCredentialCache();
+  const requests = [];
+  const fetchImpl = async (url, options = {}) => {
+    if (url.endsWith("/api/v1/configurations/web")) {
+      assert.match(url, /^https:\/\/api\.marktguru\.de\//);
+      return { ok: true, headers: new Headers({ "x-clientkey": "deKey" }) };
+    }
+    requests.push({ url, options });
+    return { ok: true, json: async () => ({ totalResults: 0, results: [] }) };
+  };
+  await fetchLiveOffers({ city: "München", postalCode: "", country: "DE", fetchImpl });
+  assert.equal(requests.length, 6);
+  for (const entry of requests) {
+    const parsed = new URL(entry.url);
+    assert.equal(parsed.host, "api.marktguru.de");
+    assert.equal(parsed.searchParams.get("zipCode"), "80331");
+    assert.equal(entry.options.headers["X-ApiKey"], "8Kk+pmbf7TgJ9nVj2cXeA7P5zBGv8iuutVVMRfOfvNE=");
+    assert.equal(entry.options.headers["X-ClientKey"], "deKey");
+    assert.equal(entry.options.headers["Accept-Language"], "de-DE,de;q=0.9");
+  }
+  // Credentials are cached per country: AT still uses marktguru.at.
+  const atCredentials = await getMarktguruCredentials(async () => {
+    throw new Error("offline");
+  }, "AT");
+  assert.equal(atCredentials.host, "api.marktguru.at");
+  resetCredentialCache();
+});
+
+test("buckwheat (Buchweizen) is not treated as Weizen beer", () => {
+  const { offers } = parseMarktguruSearchJSON({
+    totalResults: 1,
+    results: [
+      {
+        id: 9,
+        brand: { name: "Bio Smiley" },
+        product: { name: "Buchweizen" },
+        advertisers: [{ name: "ALDI SÜD" }],
+        description: "500-g-Packung",
+        categories: [{ name: "Getreide" }],
+        price: 1.69,
+        validityDates: [{ to: VALID_UNTIL }]
+      }
+    ]
+  });
+  assert.equal(offers.length, 0);
+});

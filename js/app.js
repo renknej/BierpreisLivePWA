@@ -46,6 +46,7 @@ const state = {
   errorMessage: null,
   cityName: DEFAULT_CITY,
   postalCode: DEFAULT_POSTAL_CODE,
+  country: "AT",
   isUsingFallbackLocation: false,
   sortMode: "unit",
   favoriteBrand: "",
@@ -97,6 +98,7 @@ function saveCache() {
         location: {
           cityName: state.cityName,
           postalCode: state.postalCode,
+          country: state.country,
           isUsingFallbackLocation: state.isUsingFallbackLocation
         },
         sortMode: state.sortMode,
@@ -135,6 +137,7 @@ function applyCachedDeals(cached) {
   state.deals = sortDeals(cached.deals, state.sortMode, state.favoriteBrand);
   state.cityName = cached.location?.cityName ?? state.cityName;
   state.postalCode = cached.location?.postalCode ?? state.postalCode;
+  state.country = cached.location?.country ?? state.country;
   state.isUsingFallbackLocation = Boolean(cached.location?.isUsingFallbackLocation);
   const time = formatTime(cached.savedAt ?? Date.now());
   state.staleNotice = `Offline – zuletzt geladene Angebote von ${time}`;
@@ -482,6 +485,7 @@ async function refresh() {
     const resolved = await resolveLocation();
     state.cityName = resolved.city;
     state.postalCode = resolved.postalCode;
+    state.country = resolved.country;
     state.isUsingFallbackLocation = resolved.usedFallback;
 
     // Start the Overpass store lookup and the marktguru offer search in
@@ -495,7 +499,8 @@ async function refresh() {
     const offers = await fetchLiveOffers({
       city: resolved.city,
       postalCode: resolved.postalCode,
-      favoriteBrand: state.favoriteBrand
+      favoriteBrand: state.favoriteBrand,
+      country: resolved.country
     });
     let stores = await overpassPromise;
     if (stores.length === 0) {
@@ -510,7 +515,7 @@ async function refresh() {
     }
 
     const matched = matchOffers(offers, stores, state.sortMode, resolved.city, state.favoriteBrand);
-    if (matched.length === 0) throw new NoOffersFoundError();
+    if (matched.length === 0) throw new NoOffersFoundError(resolved.country);
 
     state.deals = matched;
     state.isLoading = false;

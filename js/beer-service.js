@@ -2,13 +2,26 @@
  * Beer offer search, parsing and store matching for BierpreisLive (PWA).
  *
  * This is a direct port of the iOS/Android service logic. Requests go straight
- * from the browser to the public marktguru.at web API (which reflects any
- * Origin via CORS), so no backend is required.
+ * from the browser to the public marktguru web API (marktguru.at for Austria,
+ * marktguru.de for Germany; both reflect any Origin via CORS), so no backend
+ * is required.
  */
 
+/** Supported countries: "AT" (Österreich, default) and "DE" (Deutschland). */
+export const SUPPORTED_COUNTRIES = Object.freeze(["AT", "DE"]);
+
+export function normalizeCountry(country) {
+  const upper = String(country ?? "").trim().toUpperCase();
+  return SUPPORTED_COUNTRIES.includes(upper) ? upper : "AT";
+}
+
+export function countryDisplayName(country) {
+  return normalizeCountry(country) === "DE" ? "Deutschland" : "Österreich";
+}
+
 export class NoOffersFoundError extends Error {
-  constructor() {
-    super("Keine aktuellen Bier-Angebote für Ihre Region in Österreich gefunden.");
+  constructor(country = "AT") {
+    super(`Keine aktuellen Bier-Angebote für Ihre Region in ${countryDisplayName(country)} gefunden.`);
     this.name = "NoOffersFoundError";
   }
 }
@@ -32,7 +45,24 @@ export const CHAIN_DISPLAY_NAMES = Object.freeze({
   DM: "DM",
   MUELLER: "Müller",
   METRO: "METRO",
-  TRANSGOURMET: "Transgourmet"
+  TRANSGOURMET: "Transgourmet",
+  // German chains
+  ALDI: "ALDI",
+  EDEKA: "EDEKA",
+  MARKTKAUF: "Marktkauf",
+  REWE: "REWE",
+  KAUFLAND: "Kaufland",
+  NETTO: "Netto",
+  NORMA: "NORMA",
+  GLOBUS: "Globus",
+  HANDELSHOF: "Handelshof",
+  TEGUT: "tegut",
+  FAMILA: "famila",
+  TRINKGUT: "trinkgut",
+  GETRAENKE_HOFFMANN: "Getränke Hoffmann",
+  HOL_AB: "Hol'ab!",
+  FRISTO: "Fristo",
+  ROSSMANN: "Rossmann"
 });
 
 const WORD_CHARS = "A-Za-z0-9äöüÄÖÜß";
@@ -91,6 +121,24 @@ export function classifyChain(rawName) {
   if (containsWord(lower, "denns") || containsWord(lower, "denn's")) return "DENNLS";
   if (containsWord(lower, "transgourmet")) return "TRANSGOURMET";
   if (containsWord(lower, "metro")) return "METRO";
+
+  // German chains (ALDI NORD / ALDI SÜD share one chain: their regions do not overlap).
+  if (containsWord(lower, "aldi")) return "ALDI";
+  if (containsWord(lower, "marktkauf")) return "MARKTKAUF";
+  if (containsWord(lower, "edeka") || containsWord(lower, "e center") || containsWord(lower, "e-center")) return "EDEKA";
+  if (containsWord(lower, "rewe")) return "REWE";
+  if (containsWord(lower, "kaufland")) return "KAUFLAND";
+  if (containsWord(lower, "netto")) return "NETTO";
+  if (containsWord(lower, "norma")) return "NORMA";
+  if (containsWord(lower, "globus")) return "GLOBUS";
+  if (containsWord(lower, "handelshof")) return "HANDELSHOF";
+  if (containsWord(lower, "tegut")) return "TEGUT";
+  if (containsWord(lower, "famila")) return "FAMILA";
+  if (containsWord(lower, "trinkgut")) return "TRINKGUT";
+  if (lower.includes("getränke hoffmann") || lower.includes("getraenke hoffmann")) return "GETRAENKE_HOFFMANN";
+  if (lower.includes("hol'ab") || lower.includes("hol ab") || lower.includes("holab")) return "HOL_AB";
+  if (containsWord(lower, "fristo")) return "FRISTO";
+  if (containsWord(lower, "rossmann")) return "ROSSMANN";
 
   // Drugstores: "Müller" alone is ambiguous (butcher, bakery, …), so only
   // accept exact store names or an explicit drugstore context.
@@ -154,11 +202,21 @@ export const MARKTGURU_FALLBACK = Object.freeze({
   clientKey: "WlYazKkEjqWV/8TUtUXp19Ngc535PE/EI8mVGF40gKk="
 });
 
-let cachedCredentials = null;
+/** Public web credentials of marktguru.de (German offers). */
+export const MARKTGURU_FALLBACK_DE = Object.freeze({
+  host: "api.marktguru.de",
+  apiKey: "8Kk+pmbf7TgJ9nVj2cXeA7P5zBGv8iuutVVMRfOfvNE=",
+  clientKey: "WU/RH+PMGDi+gkZer3WbMelt6zcYHSTytNB7VpTia90="
+});
+
+const MARKTGURU_FALLBACKS = Object.freeze({ AT: MARKTGURU_FALLBACK, DE: MARKTGURU_FALLBACK_DE });
+const ACCEPT_LANGUAGE = Object.freeze({ AT: "de-AT,de;q=0.9", DE: "de-DE,de;q=0.9" });
+
+const cachedCredentials = new Map();
 
 /** Clears the in-memory credential cache (used by tests). */
 export function resetCredentialCache() {
-  cachedCredentials = null;
+  cachedCredentials.clear();
 }
 
 /**
@@ -199,9 +257,10 @@ export function extractWebConfig(html) {
  * public; the short-lived client key is refreshed from the configurations/web
  * endpoint, falling back to the current public values on any error.
  */
-export async function getMarktguruCredentials(fetchImpl = fetch) {
-  if (cachedCredentials) return cachedCredentials;
-  const credentials = { ...MARKTGURU_FALLBACK };
+export async function getMarktguruCredentials(fetchImpl = fetch, country = "AT") {
+  const countryCode = normalizeCountry(country);
+  if (cachedCredentials.has(countryCode)) return cachedCredentials.get(countryCode);
+  const credentials = { ...MARKTGURU_FALLBACKS[countryCode] };
 
   // The home page is not readable cross-origin, so read the home page config
   // if a CORS-enabled deployment ever exposes it, then always try the direct
@@ -219,7 +278,7 @@ export async function getMarktguruCredentials(fetchImpl = fetch) {
     // Use fallback credentials.
   }
 
-  cachedCredentials = credentials;
+  cachedCredentials.set(countryCode, credentials);
   return credentials;
 }
 
@@ -319,7 +378,11 @@ const EXCLUDED_OFFER_WORDS = [
   // Baking ingredients / food that share beer-style keywords
   // (e.g. "Weizenmehl" matching the "Weizen" search term).
   "mehl", "grieß", "griess", "teig", "brot", "semmel", "nudel",
-  "flocken", "müsli", "muesli", "kuchen", "keks", "gebäck", "gebaeck"
+  "flocken", "müsli", "muesli", "kuchen", "keks", "gebäck", "gebaeck",
+  "buchweizen", "getreide",
+  // Beer garden furniture and accessories (frequent in German catalogs).
+  "garnitur", "bierbank", "biertisch", "bierzelt", "festzelt", "gläser",
+  "bierglas", "bierkrug", "zapfanlage", "kühlschrank"
 ];
 
 const STRICT_BEER_KEYWORDS = [
@@ -603,7 +666,7 @@ export function buildSearchTerms(favoriteBrand = "") {
   return terms;
 }
 
-async function fetchOffers(fetchImpl, term, zipCode, credentials) {
+async function fetchOffers(fetchImpl, term, zipCode, credentials, acceptLanguage) {
   const collected = [];
   const pageSize = 100;
   let offset = 0;
@@ -625,7 +688,7 @@ async function fetchOffers(fetchImpl, term, zipCode, credentials) {
           "X-ApiKey": credentials.apiKey,
           "X-ClientKey": credentials.clientKey,
           Accept: "application/json",
-          "Accept-Language": "de-AT,de;q=0.9"
+          "Accept-Language": acceptLanguage
         }
       });
       if (!response || !response.ok) break;
@@ -642,13 +705,23 @@ async function fetchOffers(fetchImpl, term, zipCode, credentials) {
   return collected;
 }
 
-/** Concurrently fetches beer offers from the Austrian marktguru.at catalog. */
-export async function fetchLiveOffers({ city = "", postalCode = "", favoriteBrand = "", fetchImpl = fetch } = {}) {
-  const zip = resolvedPostalCode(postalCode, city);
-  const credentials = await getMarktguruCredentials(fetchImpl);
+/**
+ * Concurrently fetches beer offers from the marktguru catalog of the given
+ * country (marktguru.at for "AT", marktguru.de for "DE").
+ */
+export async function fetchLiveOffers({
+  city = "",
+  postalCode = "",
+  country = "AT",
+  favoriteBrand = "",
+  fetchImpl = fetch
+} = {}) {
+  const countryCode = normalizeCountry(country);
+  const zip = resolvedPostalCode(postalCode, city, countryCode);
+  const credentials = await getMarktguruCredentials(fetchImpl, countryCode);
   const terms = buildSearchTerms(favoriteBrand);
   const results = await Promise.all(
-    terms.map((term) => fetchOffers(fetchImpl, term, zip, credentials))
+    terms.map((term) => fetchOffers(fetchImpl, term, zip, credentials, ACCEPT_LANGUAGE[countryCode]))
   );
   const allOffers = results.flat();
 
@@ -838,27 +911,54 @@ const CITY_TO_POSTAL_CODE = {
   "knittelfeld": "8720", "bruck an der mur": "8600"
 };
 
-const SORTED_CITY_KEYS = Object.keys(CITY_TO_POSTAL_CODE).sort((a, b) => b.length - a.length);
+const DE_CITY_TO_POSTAL_CODE = {
+  "berlin": "10115", "hamburg": "20095", "muenchen": "80331", "munich": "80331",
+  "koeln": "50667", "cologne": "50667", "frankfurt am main": "60311", "frankfurt": "60311",
+  "stuttgart": "70173", "duesseldorf": "40213", "leipzig": "04109", "dortmund": "44135",
+  "essen": "45127", "bremen": "28195", "dresden": "01067", "hannover": "30159",
+  "nuernberg": "90402", "duisburg": "47051", "bochum": "44787", "wuppertal": "42103",
+  "bielefeld": "33602", "bonn": "53111", "muenster": "48143", "mannheim": "68159",
+  "karlsruhe": "76133", "augsburg": "86150", "wiesbaden": "65183", "mainz": "55116",
+  "aachen": "52062", "kiel": "24103", "freiburg im breisgau": "79098", "freiburg": "79098",
+  "regensburg": "93047", "passau": "94032", "rosenheim": "83022", "ingolstadt": "85049",
+  "wuerzburg": "97070", "bamberg": "96047", "erfurt": "99084", "rostock": "18055",
+  "magdeburg": "39104", "potsdam": "14467", "saarbruecken": "66111", "luebeck": "23552",
+  "heidelberg": "69117", "ulm": "89073", "kassel": "34117", "halle": "06108",
+  "chemnitz": "09111", "braunschweig": "38100", "oldenburg": "26122", "osnabrueck": "49074",
+  "kempten": "87435", "lindau": "88131", "konstanz": "78462", "garmisch-partenkirchen": "82467",
+  "berchtesgaden": "83471", "freilassing": "83395", "traunstein": "83278"
+};
 
-/** Resolves a usable Austrian postal code for marktguru.at. */
-export function resolvedPostalCode(postalCode, city) {
+const SORTED_CITY_KEYS = Object.keys(CITY_TO_POSTAL_CODE).sort((a, b) => b.length - a.length);
+const SORTED_DE_CITY_KEYS = Object.keys(DE_CITY_TO_POSTAL_CODE).sort((a, b) => b.length - a.length);
+
+export const DEFAULT_POSTAL_CODES = Object.freeze({ AT: "1010", DE: "10115" });
+
+/** Resolves a usable postal code for marktguru (4 digits in AT, 5 digits in DE). */
+export function resolvedPostalCode(postalCode, city, country = "AT") {
+  const countryCode = normalizeCountry(country);
   const trimmedZip = String(postalCode ?? "").trim();
-  if (/^\d{4}$/.test(trimmedZip)) return trimmedZip;
-  return fallbackPostalCode(city);
+  const pattern = countryCode === "DE" ? /^\d{5}$/ : /^\d{4}$/;
+  if (pattern.test(trimmedZip)) return trimmedZip;
+  return fallbackPostalCode(city, countryCode);
 }
 
-export function fallbackPostalCode(city) {
+export function fallbackPostalCode(city, country = "AT") {
+  const countryCode = normalizeCountry(country);
+  const table = countryCode === "DE" ? DE_CITY_TO_POSTAL_CODE : CITY_TO_POSTAL_CODE;
+  const keys = countryCode === "DE" ? SORTED_DE_CITY_KEYS : SORTED_CITY_KEYS;
   const normalized = String(city ?? "")
     .toLowerCase()
     .trim()
     .replaceAll("ä", "ae")
     .replaceAll("ö", "oe")
-    .replaceAll("ü", "ue");
-  if (CITY_TO_POSTAL_CODE[normalized]) return CITY_TO_POSTAL_CODE[normalized];
-  for (const key of SORTED_CITY_KEYS) {
-    if (normalized.startsWith(key) || normalized.includes(key)) return CITY_TO_POSTAL_CODE[key];
+    .replaceAll("ü", "ue")
+    .replaceAll("ß", "ss");
+  if (table[normalized]) return table[normalized];
+  for (const key of keys) {
+    if (normalized.startsWith(key) || normalized.includes(key)) return table[key];
   }
-  return "1010";
+  return DEFAULT_POSTAL_CODES[countryCode];
 }
 
 export function citySlug(city) {

@@ -1,6 +1,6 @@
 # BierpreisLive – Progressive Web App (PWA)
 
-Die günstigsten aktuellen Bier-Angebote in österreichischen Supermärkten – mit der
+Die günstigsten aktuellen Bier-Angebote in österreichischen und deutschen Supermärkten – mit der
 nächsten echten Filiale in deiner Nähe. Reine Client-seitige Web-App ohne Build-Schritt
 und ohne npm-Abhängigkeiten; läuft auf jedem statischen HTTPS-Webspace und lässt sich
 als App installieren.
@@ -20,6 +20,14 @@ Weitere Screenshots: [Querformat Smartphone](docs/screenshots/landscape-phone.pn
   über die Angebots-ID zusammen. Der kurzlebige `x-clientkey` wird über
   `GET /api/v1/configurations/web` aktualisiert (Fallback auf die öffentlichen
   Web-Zugangsdaten).
+- **Deutschland (marktguru.de):** Liegt der Standort in Deutschland (Nominatim
+  `country_code=de`, Fallback: Koordinaten-Check mit grobem Österreich-Umriss), nutzt die
+  App automatisch `api.marktguru.de` mit den öffentlichen DE-Web-Zugangsdaten und der
+  5-stelligen PLZ. Unterstützte deutsche Ketten: ALDI (Nord/Süd), EDEKA/E center,
+  Marktkauf, REWE, Kaufland, Netto, NORMA, Globus, Handelshof, tegut, famila, PENNY,
+  Lidl, METRO sowie Getränkemärkte (trinkgut, Getränke Hoffmann, Hol'ab!, Fristo).
+  Hinweis: marktguru.de listet derzeit v. a. Kaufland, Lidl, ALDI und METRO – REWE/EDEKA
+  liefern dort aktuell keine Bier-Angebote.
 - **Nur Bier:** Getränke- und Biersortiment-Filter inklusive Ausschluss von Backwaren
   mit Bier-Schlagwörtern (z. B. „Weizenmehl“, „Bierteig“, „Brot“, „Gebäck“) – wie in
   der iOS- und Android-App.
@@ -102,7 +110,8 @@ kleinen Node-Server hinter einem Reverse Proxy mit HTTPS betreiben.
 Alle Kartendaten stammen von OpenStreetMap (ODbL). Die App verwendet keine API-Keys
 und keine kostenpflichtigen Dienste.
 
-1. **Geolocation** → falls außerhalb Österreichs oder abgelehnt: Wien (48.2082, 16.3738).
+1. **Geolocation** → Land über Reverse-Geocoding (`AT` oder `DE`); außerhalb beider
+   Länder oder abgelehnt: Wien (48.2082, 16.3738).
 2. **Reverse-Geocoding** über Nominatim (`/reverse`, `accept-language=de`) für Ort und
    Postleitzahl (Fallback: `1010 Wien`).
 3. **Overpass** (`shop=supermarket|beverages|convenience`, `around:6000`, `out center tags 500`):
@@ -157,7 +166,7 @@ und keine kostenpflichtigen Dienste.
 npm test                 # entspricht: node --test tests/*.test.mjs
 ```
 
-35 Tests (Stand der Abgabe, alle grün):
+51 Tests (alle grün, inkl. Deutschland-Unterstützung):
 
 - `tests/beer-service.test.mjs` (20 Tests): Preis-/Literpreis-Erkennung, Ketten-
   Klassifizierung, Angebotsnamen, Formatierung, marktguru-Parsing, Filial-Matching

@@ -10,14 +10,36 @@
  *  - Nominatim place search as a live fallback when Overpass is unreachable
  */
 
-import { classifyChain, fallbackPostalCode } from "./beer-service.js";
+import { classifyChain, fallbackPostalCode, normalizeCountry } from "./beer-service.js";
 
 export const DEFAULT_LATITUDE = 48.2082;
 export const DEFAULT_LONGITUDE = 16.3738;
 export const DEFAULT_POSTAL_CODE = "1010";
 export const DEFAULT_CITY = "Wien";
+export const DEFAULT_COUNTRY = "AT";
 
-const AUSTRIA_BOUNDS = { minLat: 46.3, maxLat: 49.1, minLon: 9.5, maxLon: 17.2 };
+// Coarse outline of Austria (lon, lat). Precise enough to tell Austria from
+// the overlapping German bounding box (e.g. Munich, Passau, Freilassing vs.
+// Salzburg, Kufstein, Bregenz) when reverse geocoding is unavailable.
+const AUSTRIA_POLYGON = [
+  [9.53, 47.27], [9.56, 47.53], [9.73, 47.545], [9.88, 47.54], [10.05, 47.47], [10.17, 47.3],
+  [10.25, 47.28], [10.45, 47.53], [10.63, 47.56], [10.78, 47.52], [10.98, 47.4], [11.25, 47.4],
+  [11.4, 47.45], [11.6, 47.58], [12.0, 47.62], [12.2, 47.6], [12.45, 47.67], [12.75, 47.67],
+  [12.8, 47.58], [12.92, 47.5], [13.05, 47.5], [13.08, 47.65], [13.0, 47.73], [12.95, 47.78],
+  [13.0, 47.86], [12.93, 47.94], [12.75, 48.12], [12.85, 48.2], [13.0, 48.25], [13.42, 48.4],
+  [13.44, 48.55], [13.73, 48.52], [13.84, 48.77], [14.05, 48.6], [14.7, 48.58], [15.0, 49.0],
+  [15.6, 48.85], [16.1, 48.75], [16.9, 48.62], [17.07, 48.1], [17.17, 48.0], [17.05, 47.7],
+  [16.7, 47.6], [16.45, 47.45], [16.5, 47.0], [16.1, 46.85], [15.6, 46.68], [15.0, 46.62],
+  [14.5, 46.42], [13.7, 46.52], [12.4, 46.68], [12.15, 47.0], [11.5, 47.0], [10.45, 46.85],
+  [10.1, 46.85], [9.6, 47.05]
+];
+
+const GERMANY_BOUNDS = { minLat: 47.27, maxLat: 55.06, minLon: 5.87, maxLon: 15.04 };
+
+const COUNTRY_DEFAULTS = Object.freeze({
+  AT: { city: DEFAULT_CITY },
+  DE: { city: "Deutschland" }
+});
 
 const NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/search";
 
@@ -35,7 +57,22 @@ const CHAIN_SEARCH_TERMS = Object.freeze({
   UNIMARKT: "Unimarkt",
   ADEG: "ADEG",
   NAH_UND_FRISCH: "Nah & Frisch",
-  DENNLS: "Denns"
+  DENNLS: "Denns",
+  // German chains
+  ALDI: "Aldi",
+  EDEKA: "Edeka",
+  MARKTKAUF: "Marktkauf",
+  REWE: "Rewe",
+  KAUFLAND: "Kaufland",
+  NETTO: "Netto",
+  NORMA: "Norma",
+  GLOBUS: "Globus",
+  TEGUT: "tegut",
+  FAMILA: "famila",
+  TRINKGUT: "trinkgut",
+  GETRAENKE_HOFFMANN: "Getränke Hoffmann",
+  HOL_AB: "Hol'ab",
+  FRISTO: "Fristo"
 });
 
 const ALLOWED_NOMINATIM_SHOP_TYPES = new Set(["supermarket", "convenience", "beverages"]);
@@ -69,14 +106,38 @@ export function haversineMeters(lat1, lon1, lat2, lon2) {
 }
 
 export function isInAustria(latitude, longitude) {
+  if (typeof latitude !== "number" || typeof longitude !== "number") return false;
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return false;
+  // Ray casting point-in-polygon test.
+  let inside = false;
+  for (let i = 0, j = AUSTRIA_POLYGON.length - 1; i < AUSTRIA_POLYGON.length; j = i++) {
+    const [xi, yi] = AUSTRIA_POLYGON[i];
+    const [xj, yj] = AUSTRIA_POLYGON[j];
+    if (yi > latitude !== yj > latitude && longitude < ((xj - xi) * (latitude - yi)) / (yj - yi) + xi) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/** Rough check (bounding box minus Austria) used when reverse geocoding fails. */
+export function isInGermany(latitude, longitude) {
   return (
     typeof latitude === "number" &&
     typeof longitude === "number" &&
-    latitude >= AUSTRIA_BOUNDS.minLat &&
-    latitude <= AUSTRIA_BOUNDS.maxLat &&
-    longitude >= AUSTRIA_BOUNDS.minLon &&
-    longitude <= AUSTRIA_BOUNDS.maxLon
+    latitude >= GERMANY_BOUNDS.minLat &&
+    latitude <= GERMANY_BOUNDS.maxLat &&
+    longitude >= GERMANY_BOUNDS.minLon &&
+    longitude <= GERMANY_BOUNDS.maxLon &&
+    !isInAustria(latitude, longitude)
   );
+}
+
+/** Best-effort country guess from coordinates alone ("AT", "DE" or null). */
+export function guessCountry(latitude, longitude) {
+  if (isInAustria(latitude, longitude)) return "AT";
+  if (isInGermany(latitude, longitude)) return "DE";
+  return null;
 }
 
 async function fetchWithTimeout(fetchImpl, url, options = {}, timeoutMs = 15000) {
@@ -112,7 +173,7 @@ export function getBrowserPosition({ timeoutMs = 10000 } = {}) {
   });
 }
 
-/** Reverse geocodes coordinates into an Austrian city name and postal code. */
+/** Reverse geocodes coordinates into city name, postal code and country code. */
 export async function reverseGeocodeNominatim(latitude, longitude, fetchImpl = fetch) {
   const params = new URLSearchParams({
     format: "jsonv2",
@@ -134,37 +195,58 @@ export async function reverseGeocodeNominatim(latitude, longitude, fetchImpl = f
     const city =
       address.city || address.town || address.village || address.municipality || address.suburb || address.county || "";
     const postalCode = address.postcode || null;
-    if (!city) return null;
-    return { city, postalCode };
+    const countryCode = address.country_code ? String(address.country_code).toUpperCase() : null;
+    if (!city) return countryCode ? { city: "", postalCode, countryCode } : null;
+    return { city, postalCode, countryCode };
   } catch {
     return null;
   }
 }
 
 /**
- * Resolves the user's location inside Austria together with city and postal
- * code. Anything outside Austria (or without permission) falls back to Vienna.
+ * Resolves the user's location in Austria or Germany together with city,
+ * postal code and country ("AT" / "DE"). The country comes from reverse
+ * geocoding (Nominatim country_code) with a coordinate based fallback.
+ * Anything outside both countries (or without permission) falls back to Vienna.
  */
 export async function resolveLocation({
   geolocate = getBrowserPosition,
   reverseGeocode = reverseGeocodeNominatim
 } = {}) {
+  const safeReverse = async (lat, lon) => {
+    try {
+      return await reverseGeocode(lat, lon);
+    } catch {
+      return null;
+    }
+  };
+
   const raw = await geolocate();
-  const inAustria = raw != null && isInAustria(raw.lat, raw.lon);
-  const latitude = inAustria ? raw.lat : DEFAULT_LATITUDE;
-  const longitude = inAustria ? raw.lon : DEFAULT_LONGITUDE;
-  const usedFallback = !inAustria;
-
+  let country = null;
   let geocoded = null;
-  try {
-    geocoded = await reverseGeocode(latitude, longitude);
-  } catch {
-    geocoded = null;
+  if (raw != null && typeof raw.lat === "number" && typeof raw.lon === "number") {
+    const guessed = guessCountry(raw.lat, raw.lon);
+    if (guessed) {
+      geocoded = await safeReverse(raw.lat, raw.lon);
+      const reported = geocoded?.countryCode ? String(geocoded.countryCode).toUpperCase() : null;
+      // Reverse geocoding is authoritative; the polygon/box is only a fallback.
+      country = reported ? (["AT", "DE"].includes(reported) ? reported : null) : guessed;
+    }
   }
-  const city = String(geocoded?.city ?? "").trim() || DEFAULT_CITY;
-  const postalCode = String(geocoded?.postalCode ?? "").trim() || fallbackPostalCode(city);
 
-  return { latitude, longitude, city, postalCode, usedFallback };
+  const usedFallback = country == null;
+  const latitude = usedFallback ? DEFAULT_LATITUDE : raw.lat;
+  const longitude = usedFallback ? DEFAULT_LONGITUDE : raw.lon;
+  if (usedFallback) {
+    country = DEFAULT_COUNTRY;
+    geocoded = await safeReverse(latitude, longitude);
+  }
+  country = normalizeCountry(country);
+
+  const city = String(geocoded?.city ?? "").trim() || COUNTRY_DEFAULTS[country].city;
+  const postalCode = String(geocoded?.postalCode ?? "").trim() || fallbackPostalCode(city, country);
+
+  return { latitude, longitude, city, postalCode, country, usedFallback };
 }
 
 function isDepartmentStore(name) {

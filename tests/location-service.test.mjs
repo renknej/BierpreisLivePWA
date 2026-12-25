@@ -8,8 +8,10 @@ import {
   findNearbyStores,
   findNearbyStoresViaNominatim,
   findNearbyStoresViaOverpass,
+  guessCountry,
   haversineMeters,
   isInAustria,
+  isInGermany,
   parseNominatimResults,
   parseOverpass,
   resolveLocation,
@@ -121,10 +123,10 @@ test("parseOverpass keeps known chains within radius and formats addresses", () 
   assert.deepEqual(parseOverpass({ elements: [] }, 48.2, 16.3, 6000, "Wien"), []);
 });
 
-test("resolveLocation falls back to Vienna outside Austria", async () => {
+test("resolveLocation falls back to Vienna outside Austria and Germany", async () => {
   const reverseCalls = [];
   const resolved = await resolveLocation({
-    geolocate: async () => ({ lat: 52.52, lon: 13.405 }),
+    geolocate: async () => ({ lat: 48.8566, lon: 2.3522 }), // Paris
     reverseGeocode: async (lat, lon) => {
       reverseCalls.push([lat, lon]);
       return { city: "Wien", postalCode: "1010" };
@@ -134,8 +136,83 @@ test("resolveLocation falls back to Vienna outside Austria", async () => {
   assert.equal(resolved.longitude, DEFAULT_LONGITUDE);
   assert.equal(resolved.city, "Wien");
   assert.equal(resolved.postalCode, "1010");
+  assert.equal(resolved.country, "AT");
   assert.equal(resolved.usedFallback, true);
   assert.deepEqual(reverseCalls, [[DEFAULT_LATITUDE, DEFAULT_LONGITUDE]]);
+});
+
+test("resolveLocation keeps German coordinates and returns country DE", async () => {
+  const resolved = await resolveLocation({
+    geolocate: async () => ({ lat: 52.52, lon: 13.405 }),
+    reverseGeocode: async () => ({ city: "Berlin", postalCode: "10178", countryCode: "DE" })
+  });
+  assert.equal(resolved.latitude, 52.52);
+  assert.equal(resolved.longitude, 13.405);
+  assert.equal(resolved.city, "Berlin");
+  assert.equal(resolved.postalCode, "10178");
+  assert.equal(resolved.country, "DE");
+  assert.equal(resolved.usedFallback, false);
+});
+
+test("resolveLocation trusts reverse geocoding near the AT/DE border", async () => {
+  // Munich lies inside the old Austrian bounding box.
+  const munich = await resolveLocation({
+    geolocate: async () => ({ lat: 48.1374, lon: 11.5755 }),
+    reverseGeocode: async () => ({ city: "München", postalCode: "80331", countryCode: "de" })
+  });
+  assert.equal(munich.country, "DE");
+  assert.equal(munich.postalCode, "80331");
+
+  // Without reverse geocoding the polygon decides.
+  const munichOffline = await resolveLocation({
+    geolocate: async () => ({ lat: 48.1374, lon: 11.5755 }),
+    reverseGeocode: async () => null
+  });
+  assert.equal(munichOffline.country, "DE");
+  assert.equal(munichOffline.usedFallback, false);
+  assert.equal(munichOffline.postalCode, "10115");
+
+  const salzburgOffline = await resolveLocation({
+    geolocate: async () => ({ lat: 47.8095, lon: 13.055 }),
+    reverseGeocode: async () => null
+  });
+  assert.equal(salzburgOffline.country, "AT");
+});
+
+test("isInGermany and guessCountry distinguish Austria and Germany", () => {
+  assert.equal(isInGermany(52.52, 13.405), true); // Berlin
+  assert.equal(isInGermany(48.1374, 11.5755), true); // München
+  assert.equal(isInGermany(48.5665, 13.4312), true); // Passau
+  assert.equal(isInGermany(47.8467, 12.9776), true); // Freilassing
+  assert.equal(isInGermany(47.4917, 11.0955), true); // Garmisch-Partenkirchen
+  assert.equal(isInGermany(48.2082, 16.3738), false); // Wien
+  assert.equal(guessCountry(47.8095, 13.055), "AT"); // Salzburg
+  assert.equal(guessCountry(47.5833, 12.1667), "AT"); // Kufstein
+  assert.equal(guessCountry(48.2563, 13.0398), "AT"); // Braunau
+  assert.equal(guessCountry(53.5511, 9.9937), "DE"); // Hamburg
+  assert.equal(guessCountry(48.8566, 2.3522), null); // Paris
+});
+
+test("reverseGeocodeNominatim returns the upper-case country code", async () => {
+  const fetchImpl = async () => ({
+    ok: true,
+    json: async () => ({ address: { city: "Köln", postcode: "50667", country_code: "de" } })
+  });
+  const result = await reverseGeocodeNominatim(50.94, 6.96, fetchImpl);
+  assert.deepEqual(result, { city: "Köln", postalCode: "50667", countryCode: "DE" });
+});
+
+test("parseOverpass accepts German chains", () => {
+  const body = JSON.stringify({
+    elements: [
+      { type: "node", lat: 52.521, lon: 13.41, tags: { name: "REWE", "addr:street": "Alexanderplatz", "addr:housenumber": "1", "addr:postcode": "10178", "addr:city": "Berlin" } },
+      { type: "node", lat: 52.522, lon: 13.4, tags: { name: "Kaufland", "addr:street": "Rathausstraße", "addr:postcode": "10178", "addr:city": "Berlin" } },
+      { type: "node", lat: 52.523, lon: 13.401, tags: { name: "Getränke Hoffmann", "addr:city": "Berlin" } },
+      { type: "node", lat: 52.524, lon: 13.402, tags: { name: "Sparkasse", "addr:city": "Berlin" } }
+    ]
+  });
+  const stores = parseOverpass(body, 52.52, 13.405, 6000, "Berlin");
+  assert.deepEqual(stores.map((store) => store.chain).sort(), ["GETRAENKE_HOFFMANN", "KAUFLAND", "REWE"]);
 });
 
 test("resolveLocation uses Austrian coordinates and geocoded city", async () => {
@@ -171,7 +248,8 @@ test("reverseGeocodeNominatim parses city, town or village", async () => {
   };
   assert.deepEqual(await reverseGeocodeNominatim(47.07, 13.65, fetchImpl), {
     city: "Hallstatt",
-    postalCode: "4830"
+    postalCode: "4830",
+    countryCode: null
   });
 
   const failing = async () => {

@@ -1,7 +1,7 @@
 {
   "name": "BierpreisLive",
   "short_name": "BierpreisLive",
-  "description": "Die günstigsten Bier-Angebote in österreichischen Supermärkten – mit der nächsten Filiale in deiner Nähe.",
+  "description": "Die günstigsten Bier-Angebote in österreichischen und deutschen Supermärkten – mit der nächsten Filiale in deiner Nähe.",
   "lang": "de-AT",
   "dir": "ltr",
   "id": "./",
