@@ -62,7 +62,16 @@ export const CHAIN_DISPLAY_NAMES = Object.freeze({
   GETRAENKE_HOFFMANN: "Getränke Hoffmann",
   HOL_AB: "Hol'ab!",
   FRISTO: "Fristo",
-  ROSSMANN: "Rossmann"
+  ROSSMANN: "Rossmann",
+  NAHKAUF: "nahkauf",
+  COMBI: "Combi",
+  ALLDRINK: "alldrink",
+  GETRAENKEWELT: "Getränkewelt",
+  THOMAS_PHILIPPS: "Thomas Philipps",
+  BUDNI: "budni",
+  ALNATURA: "Alnatura",
+  HIT: "HIT",
+  V_MARKT: "V-Markt"
 });
 
 const WORD_CHARS = "A-Za-z0-9äöüÄÖÜß";
@@ -125,7 +134,15 @@ export function classifyChain(rawName) {
   // German chains (ALDI NORD / ALDI SÜD share one chain: their regions do not overlap).
   if (containsWord(lower, "aldi")) return "ALDI";
   if (containsWord(lower, "marktkauf")) return "MARKTKAUF";
-  if (containsWord(lower, "edeka") || containsWord(lower, "e center") || containsWord(lower, "e-center")) return "EDEKA";
+  if (
+    containsWord(lower, "edeka") ||
+    containsWord(lower, "e center") ||
+    containsWord(lower, "e-center") ||
+    lower.includes("nah & gut") ||
+    lower.includes("nah und gut")
+  ) {
+    return "EDEKA";
+  }
   if (containsWord(lower, "rewe")) return "REWE";
   if (containsWord(lower, "kaufland")) return "KAUFLAND";
   if (containsWord(lower, "netto")) return "NETTO";
@@ -139,6 +156,24 @@ export function classifyChain(rawName) {
   if (lower.includes("hol'ab") || lower.includes("hol ab") || lower.includes("holab")) return "HOL_AB";
   if (containsWord(lower, "fristo")) return "FRISTO";
   if (containsWord(lower, "rossmann")) return "ROSSMANN";
+  if (containsWord(lower, "nahkauf")) return "NAHKAUF";
+  if (containsWord(lower, "combi")) return "COMBI";
+  if (containsWord(lower, "alldrink")) return "ALLDRINK";
+  if (containsWord(lower, "getränkewelt") || containsWord(lower, "getraenkewelt")) return "GETRAENKEWELT";
+  if (lower.includes("thomas philipps")) return "THOMAS_PHILIPPS";
+  if (containsWord(lower, "budni") || containsWord(lower, "budnikowsky")) return "BUDNI";
+  if (containsWord(lower, "alnatura")) return "ALNATURA";
+  if (lower.includes("v-markt") || containsWord(lower, "v markt")) return "V_MARKT";
+  if (
+    lower === "hit" ||
+    lower.startsWith("hit ") ||
+    lower.startsWith("hit-") ||
+    lower.includes("hit markt") ||
+    lower.includes("hit-markt") ||
+    lower.includes("hit supermarkt")
+  ) {
+    return "HIT";
+  }
 
   // Drugstores: "Müller" alone is ambiguous (butcher, bakery, …), so only
   // accept exact store names or an explicit drugstore context.
@@ -316,12 +351,15 @@ export function parsePricePerLiter(raw) {
 
   const eq = normalized.indexOf("=");
   if (eq >= 0) {
-    const rightPart = normalized.slice(eq + 1);
-    const value = firstDecimal(rightPart);
-    if (value != null && value > 0.1 && value < 50) return value;
+    const leftPart = normalized.slice(0, eq).toLowerCase();
+    if (/(?:^|[\s(\d])(?:l|lt|liter)(?:$|[\s)])/.test(leftPart)) {
+      const rightPart = normalized.slice(eq + 1);
+      const value = firstDecimal(rightPart);
+      if (value != null && value > 0.1 && value < 50) return value;
+    }
   }
   const lower = normalized.toLowerCase();
-  if (lower.includes("/ l") || lower.includes("/l")) {
+  if (/\/\s*(?:1(?:\.0+)?\s*)?(?:l|lt|liter)(?:$|[^a-zäöüß])/.test(lower)) {
     const value = firstDecimal(normalized);
     if (value != null && value > 0.1 && value < 50) return value;
   }
@@ -379,10 +417,11 @@ const EXCLUDED_OFFER_WORDS = [
   // (e.g. "Weizenmehl" matching the "Weizen" search term).
   "mehl", "grieß", "griess", "teig", "brot", "semmel", "nudel",
   "flocken", "müsli", "muesli", "kuchen", "keks", "gebäck", "gebaeck",
-  "buchweizen", "getreide",
-  // Beer garden furniture and accessories (frequent in German catalogs).
+  "buchweizen", "getreide", "baguette", "brötchen", "broetchen",
+  // Beer garden furniture, food and accessories (frequent in German catalogs).
   "garnitur", "bierbank", "biertisch", "bierzelt", "festzelt", "gläser",
-  "bierglas", "bierkrug", "zapfanlage", "kühlschrank"
+  "bierglas", "bierkrug", "zapfanlage", "kühlschrank",
+  "geflügel", "gefluegel", "fleisch", "schnitzel", "pong", "coupon"
 ];
 
 const STRICT_BEER_KEYWORDS = [
@@ -397,7 +436,9 @@ const BEER_KEYWORDS = [
 
 const NON_PURE_BEER_WORDS = [
   "radler", "alkoholfrei", "0,0%", "0.0%", "0,0 %", "fassbrause",
-  "malzbier", "malz", "spezi", "bowle"
+  "malzbier", "malz", "spezi", "bowle",
+  "bier-mix", "mixery", "grapefruit", "mojito", "tequila", "agave",
+  "lemon", "zitrone", "blutorange", "curuba"
 ];
 
 function isBeerOffer(item) {
@@ -525,6 +566,175 @@ export function parseMarktguruSearchJSON(data) {
   }
 }
 
+// MARK: - kaufDA / Bonial parsing (Germany)
+
+const KAUFDA_BEER_CATEGORY_IDS = new Set([
+  "DE-1496",
+  "DE-252606334",
+  "DE-108104713",
+  "DE-107191160"
+]);
+
+const KAUFDA_BEER_CATEGORY_NAMES = new Set([
+  "bier", "biersorten", "biermarken", "alkoholfreies bier",
+  "pils", "helles", "weizen", "weizenbier", "weißbier", "weissbier",
+  "kölsch", "altbier", "lager", "lagerbier", "export", "exportbier",
+  "kellerbier", "bockbier", "märzen", "bier-mix", "radler"
+]);
+
+const EXCLUDED_CATEGORY_WORDS = [
+  "fleisch", "geflügel", "wurst", "backwaren", "brot", "möbel",
+  "party-deko", "party-sets", "bier-pong", "coupons", "spielzeug",
+  "bekleidung", "mode", "baumarkt", "gartenmöbel"
+];
+
+function extractKaufdaBrochureMap(root) {
+  const map = new Map();
+  const sources = [];
+  if (Array.isArray(root?.searchResults?.contents?.brochures)) {
+    sources.push(...root.searchResults.contents.brochures);
+  }
+  if (Array.isArray(root?.brochures?.keyword)) {
+    sources.push(...root.brochures.keyword);
+  }
+  for (const entry of sources) {
+    const content = entry?.content ?? entry;
+    if (!content || typeof content !== "object") continue;
+    const dates = {
+      validFrom: content.validFrom || content.publishedFrom || null,
+      validUntil: content.validUntil || content.publishedUntil || null
+    };
+    if (!dates.validFrom && !dates.validUntil) continue;
+    if (content.id != null) map.set(String(content.id), dates);
+    if (content.contentId != null) map.set(String(content.contentId), dates);
+    if (content.legacyId != null) map.set(String(content.legacyId), dates);
+  }
+  return map;
+}
+
+function parseKaufdaItem(rawEntry, brochureMap) {
+  const item = rawEntry?.content && rawEntry?.type !== "OFFER" ? rawEntry.content : rawEntry;
+  if (!item || typeof item !== "object") return null;
+
+  const publisher = String(item.publisherName ?? item.publisher?.name ?? "").trim();
+  if (!publisher) return null;
+
+  const rawBrand = item.brand == null ? "" : String(item.brand).trim();
+  const brand = rawBrand.toLowerCase() === "null" ? "" : rawBrand;
+  const title = String(item.title ?? "").trim();
+  const description = String(item.description ?? item.prices?.description ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const combined = `${brand} ${title} ${description}`.toLowerCase();
+
+  if (EXCLUDED_OFFER_WORDS.some((word) => combined.includes(word))) return null;
+
+  const catIds = new Set();
+  const catNames = new Set();
+  if (Array.isArray(item.categoryPaths)) {
+    for (const path of item.categoryPaths) {
+      if (!Array.isArray(path)) continue;
+      for (const node of path) {
+        if (node?.id) catIds.add(String(node.id));
+        if (node?.name) catNames.add(String(node.name).toLowerCase().trim());
+      }
+    }
+  }
+  if (Array.isArray(item.categories)) {
+    for (const category of item.categories) {
+      if (typeof category === "string" && category.trim()) {
+        catNames.add(category.toLowerCase().trim());
+      } else if (category?.name) {
+        catNames.add(String(category.name).toLowerCase().trim());
+      }
+    }
+  }
+
+  for (const name of catNames) {
+    if (EXCLUDED_CATEGORY_WORDS.some((word) => name.includes(word))) return null;
+  }
+
+  const chain = classifyChain(publisher);
+  const hasBeerCat =
+    [...catIds].some((id) => KAUFDA_BEER_CATEGORY_IDS.has(id)) ||
+    [...catNames].some((name) => KAUFDA_BEER_CATEGORY_NAMES.has(name));
+  if (!hasBeerCat) {
+    const hasNoCategories = catIds.size === 0 && catNames.size === 0;
+    if (!(hasNoCategories && chain != null && STRICT_BEER_KEYWORDS.some((kw) => combined.includes(kw)))) {
+      return null;
+    }
+  }
+
+  const mainPrice = parseNumericPrice(item.prices?.mainPrice ?? item.price);
+  if (mainPrice == null || mainPrice <= 0.05) return null;
+
+  const pricePerLiter =
+    parsePricePerLiter(item.prices?.priceByBaseUnit) ?? estimatePricePerLiter(mainPrice, description);
+  const unitDetails = cleanUnitDescription(description, pricePerLiter);
+
+  const parentId = item.parentContent?.id != null ? String(item.parentContent.id) : "";
+  const parentLegacyId = item.parentContent?.legacyId != null ? String(item.parentContent.legacyId) : "";
+  const brochureDates =
+    (parentId ? brochureMap.get(parentId) : null) ??
+    (parentLegacyId ? brochureMap.get(parentLegacyId) : null) ??
+    null;
+
+  const validFromMs = parseIsoInstant(item.validFrom ?? brochureDates?.validFrom);
+  const validUntilMs = parseIsoInstant(item.validUntil ?? brochureDates?.validUntil);
+
+  const combinedWithCats = `${combined} ${[...catNames].join(" ")}`;
+  const isPureBeer = !NON_PURE_BEER_WORDS.some((word) => combinedWithCats.includes(word));
+
+  return {
+    id: item.id != null ? `kaufda-${item.id}` : randomId(),
+    brand,
+    title: title || description,
+    publisherName: publisher,
+    chain,
+    price: mainPrice,
+    formattedPrice: formatEuro(mainPrice),
+    pricePerLiter,
+    unitDetails,
+    validFrom: validFromMs != null ? new Date(validFromMs).toISOString() : null,
+    validUntil: validUntilMs != null ? new Date(validUntilMs).toISOString() : null,
+    isPureBeer
+  };
+}
+
+/** Converts raw kaufDA / Bonial offer objects into normalized beer offers. */
+export function parseKaufdaItems(rawItems, brochureMap = new Map()) {
+  const result = [];
+  if (!Array.isArray(rawItems)) return result;
+  for (const item of rawItems) {
+    if (!item || typeof item !== "object") continue;
+    const offer = parseKaufdaItem(item, brochureMap);
+    if (offer) result.push(offer);
+  }
+  return result;
+}
+
+/** Parses the JSON payload of the kaufDA / MeinProspekt search endpoint. */
+export function parseKaufdaSearchJSON(data) {
+  try {
+    const root = typeof data === "string" ? JSON.parse(data) : data;
+    if (!root || typeof root !== "object") return { offers: [], totalResults: 0 };
+    const offersRaw =
+      root?.searchResults?.contents?.offers ??
+      root?.offers?.main?.items ??
+      (Array.isArray(root?.offers) ? root.offers : []);
+    if (!Array.isArray(offersRaw)) return { offers: [], totalResults: 0 };
+    const totalRaw =
+      root?.searchResults?.metadata?.contentCount?.offer ??
+      root?.offers?.main?.totalItems ??
+      offersRaw.length;
+    const totalResults = Number.isFinite(Number(totalRaw)) ? Number(totalRaw) : offersRaw.length;
+    const brochureMap = extractKaufdaBrochureMap(root);
+    return { offers: parseKaufdaItems(offersRaw, brochureMap), totalResults };
+  } catch {
+    return { offers: [], totalResults: 0 };
+  }
+}
+
 // MARK: - Beer brand suggestions & matching
 
 /**
@@ -561,6 +771,49 @@ export const SUGGESTED_BEER_BRANDS = Object.freeze([
   "Erdinger",
   "Augustiner"
 ]);
+
+/**
+ * Curated beer brands commonly promoted in German supermarkets.
+ */
+export const SUGGESTED_BEER_BRANDS_DE = Object.freeze([
+  "Krombacher",
+  "Beck's",
+  "Bitburger",
+  "Warsteiner",
+  "Veltins",
+  "Paulaner",
+  "Augustiner",
+  "Radeberger",
+  "Erdinger",
+  "Franziskaner",
+  "Jever",
+  "Oettinger",
+  "Hasseröder",
+  "Holsten",
+  "Flensburger",
+  "Astra",
+  "Tegernseer",
+  "Spaten",
+  "Löwenbräu",
+  "Bayreuther",
+  "Benediktiner",
+  "Rothaus",
+  "Freiberger",
+  "Ur-Krostitzer",
+  "Lübzer",
+  "Wernesgrüner",
+  "Gaffel",
+  "Reissdorf",
+  "Früh",
+  "5,0 Original",
+  "Corona",
+  "Heineken",
+  "Budweiser"
+]);
+
+export function suggestedBrandsForCountry(country = "AT") {
+  return normalizeCountry(country) === "DE" ? SUGGESTED_BEER_BRANDS_DE : SUGGESTED_BEER_BRANDS;
+}
 
 /** Normalizes a brand name or query for umlaut- and case-insensitive matching. */
 export function normalizeBrandQuery(value) {
@@ -651,6 +904,122 @@ export function collectAvailableBrands(deals = [], suggested = SUGGESTED_BEER_BR
 
 export const SEARCH_TERMS = ["Bier", "Pils", "Weizen", "Märzen", "Helles", "Lager"];
 
+export const DE_KAUFDA_SEARCH_TERMS = Object.freeze([
+  "Bier",
+  "Pils",
+  "Weizen",
+  "Helles",
+  "Kölsch",
+  "Export"
+]);
+
+/** Representative German regional hubs used for the static kaufDA snapshot. */
+export const GERMAN_OFFER_HUBS = Object.freeze([
+  Object.freeze({ name: "Berlin", lat: 52.52, lon: 13.405, zipPrefix: "1" }),
+  Object.freeze({ name: "Hamburg", lat: 53.5511, lon: 9.9937, zipPrefix: "2" }),
+  Object.freeze({ name: "München", lat: 48.1374, lon: 11.5755, zipPrefix: "8" }),
+  Object.freeze({ name: "Köln", lat: 50.9375, lon: 6.9603, zipPrefix: "5" }),
+  Object.freeze({ name: "Frankfurt am Main", lat: 50.1109, lon: 8.6821, zipPrefix: "6" }),
+  Object.freeze({ name: "Stuttgart", lat: 48.7758, lon: 9.1829, zipPrefix: "7" }),
+  Object.freeze({ name: "Düsseldorf", lat: 51.2277, lon: 6.7735, zipPrefix: "4" }),
+  Object.freeze({ name: "Leipzig", lat: 51.3397, lon: 12.3731, zipPrefix: "0" }),
+  Object.freeze({ name: "Hannover", lat: 52.3759, lon: 9.732, zipPrefix: "3" }),
+  Object.freeze({ name: "Nürnberg", lat: 49.4521, lon: 11.0767, zipPrefix: "9" }),
+  Object.freeze({ name: "Bremen", lat: 53.0793, lon: 8.8017, zipPrefix: "28" }),
+  Object.freeze({ name: "Dresden", lat: 51.0504, lon: 13.7373, zipPrefix: "01" }),
+  Object.freeze({ name: "Dortmund", lat: 51.5136, lon: 7.4653, zipPrefix: "44" }),
+  Object.freeze({ name: "Kiel", lat: 54.3233, lon: 10.1228, zipPrefix: "24" }),
+  Object.freeze({ name: "Rostock", lat: 54.0924, lon: 12.0991, zipPrefix: "18" }),
+  Object.freeze({ name: "Freiburg im Breisgau", lat: 47.999, lon: 7.8421, zipPrefix: "79" })
+]);
+
+const KAUFDA_DIRECT_ENDPOINTS = [
+  "https://www.kaufda.de/api/search",
+  "https://www.meinprospekt.de/api/search"
+];
+
+let kaufdaProxyStatus = null; // null | "available" | "unavailable"
+
+/** Resets the cached same-origin kaufDA proxy detection state (used by tests). */
+export function resetKaufdaProxyCache() {
+  kaufdaProxyStatus = null;
+}
+
+function haversineMetersLocal(lat1, lon1, lat2, lon2) {
+  const earthRadius = 6_371_000;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return earthRadius * 2 * Math.asin(Math.sqrt(a));
+}
+
+function resolveGermanCoordinates({ latitude, longitude, city = "", postalCode = "" } = {}) {
+  if (
+    typeof latitude === "number" &&
+    typeof longitude === "number" &&
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= 47.2 &&
+    latitude <= 55.2 &&
+    longitude >= 5.5 &&
+    longitude <= 15.5
+  ) {
+    return { lat: latitude, lon: longitude };
+  }
+  const normCity = normalizeBrandQuery(city);
+  if (normCity) {
+    const byCity = GERMAN_OFFER_HUBS.find((hub) => {
+      const hubNorm = normalizeBrandQuery(hub.name);
+      return normCity === hubNorm || normCity.includes(hubNorm) || hubNorm.includes(normCity);
+    });
+    if (byCity) return { lat: byCity.lat, lon: byCity.lon };
+  }
+  const zip = resolvedPostalCode(postalCode, city, "DE");
+  const byTwoDigit = GERMAN_OFFER_HUBS.find((hub) => hub.zipPrefix.length === 2 && zip.startsWith(hub.zipPrefix));
+  if (byTwoDigit) return { lat: byTwoDigit.lat, lon: byTwoDigit.lon };
+  const byOneDigit = GERMAN_OFFER_HUBS.find((hub) => hub.zipPrefix.length === 1 && zip.startsWith(hub.zipPrefix));
+  if (byOneDigit) return { lat: byOneDigit.lat, lon: byOneDigit.lon };
+  return { lat: 52.52, lon: 13.405 };
+}
+
+/**
+ * Selects non-expired offers from a pre-built static German kaufDA snapshot
+ * (`data/de-offers.json`) for hubs near the given coordinates.
+ */
+export function selectStaticKaufdaOffers(snapshot, latitude, longitude, now = Date.now()) {
+  if (!snapshot || !Array.isArray(snapshot.hubs) || !Array.isArray(snapshot.offers)) return [];
+  if (snapshot.hubs.length === 0) return [];
+
+  const distances = snapshot.hubs.map((hub, index) => ({
+    index,
+    distance: haversineMetersLocal(latitude, longitude, Number(hub.lat), Number(hub.lon))
+  }));
+  distances.sort((a, b) => a.distance - b.distance);
+
+  const selectedHubs = new Set(
+    distances.filter((entry) => entry.distance <= 180_000).map((entry) => entry.index)
+  );
+  if (selectedHubs.size === 0 && distances.length > 0) {
+    selectedHubs.add(distances[0].index);
+  }
+
+  const result = [];
+  for (const raw of snapshot.offers) {
+    if (!raw || typeof raw !== "object") continue;
+    if (Array.isArray(raw.hubs) && !raw.hubs.some((idx) => selectedHubs.has(idx))) continue;
+    if (raw.validUntil) {
+      const ms = Date.parse(raw.validUntil);
+      if (!Number.isNaN(ms) && ms < now) continue;
+    }
+    const { hubs: _hubs, ...offer } = raw;
+    result.push(offer);
+  }
+  return result;
+}
+
 /**
  * Returns the marktguru search terms with an optional favorite brand placed
  * first (deduplicated case-/umlaut-insensitively).
@@ -664,6 +1033,131 @@ export function buildSearchTerms(favoriteBrand = "") {
     if (normalizeBrandQuery(term) !== favKey) terms.push(term);
   }
   return terms;
+}
+
+/**
+ * Returns the kaufDA German search terms with an optional favorite brand
+ * placed first (deduplicated case-/umlaut-insensitively).
+ */
+export function buildKaufdaSearchTerms(favoriteBrand = "") {
+  const trimmed = String(favoriteBrand ?? "").trim();
+  if (!trimmed) return [...DE_KAUFDA_SEARCH_TERMS];
+  const favKey = normalizeBrandQuery(trimmed);
+  const terms = [trimmed];
+  for (const term of DE_KAUFDA_SEARCH_TERMS) {
+    if (normalizeBrandQuery(term) !== favKey) terms.push(term);
+  }
+  return terms;
+}
+
+async function fetchKaufdaProxyTerm(fetchImpl, term, lat, lon) {
+  const url = new URL("api/kaufda", document.baseURI);
+  url.searchParams.set("q", term);
+  url.searchParams.set("lat", String(lat));
+  url.searchParams.set("lon", String(lon));
+  url.searchParams.set("limit", "100");
+  url.searchParams.set("offset", "0");
+  const response = await fetchImpl(url.toString(), {
+    cache: "no-store",
+    headers: { Accept: "application/json" }
+  });
+  return response;
+}
+
+async function fetchStaticKaufdaSnapshot(fetchImpl, lat, lon) {
+  try {
+    const url = new URL("data/de-offers.json", document.baseURI);
+    const response = await fetchImpl(url.toString(), {
+      cache: "no-store",
+      headers: { Accept: "application/json" }
+    });
+    if (!response || !response.ok) return [];
+    const snapshot = await response.json();
+    return selectStaticKaufdaOffers(snapshot, lat, lon);
+  } catch {
+    return [];
+  }
+}
+
+async function fetchKaufdaDirectTerm(fetchImpl, term, lat, lon) {
+  const params = new URLSearchParams({
+    query: term,
+    lat: String(lat),
+    lng: String(lon),
+    offset: "0",
+    limit: "100"
+  });
+  const endpoints = fetchImpl === fetch ? KAUFDA_DIRECT_ENDPOINTS : [KAUFDA_DIRECT_ENDPOINTS[0]];
+  for (const base of endpoints) {
+    try {
+      const response = await fetchImpl(`${base}?${params.toString()}`, {
+        cache: "no-store",
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "BierpreisLive/1.0 (Web)"
+        }
+      });
+      if (!response || !response.ok) continue;
+      const body = await response.json();
+      return parseKaufdaSearchJSON(body).offers;
+    } catch {
+      // Try mirror if available.
+    }
+  }
+  return [];
+}
+
+/**
+ * Fetches German beer offers from kaufDA / Bonial:
+ *  - In the browser: uses the same-origin `serve.mjs` proxy (`api/kaufda`)
+ *    when available, and falls back to the pre-built regional snapshot
+ *    (`data/de-offers.json`) on static hosting (e.g. GitHub Pages).
+ *  - In Node.js: queries `kaufda.de/api/search` (with `meinprospekt.de`
+ *    mirror failover) directly.
+ */
+export async function fetchKaufdaOffers({
+  latitude = null,
+  longitude = null,
+  city = "",
+  postalCode = "",
+  favoriteBrand = "",
+  fetchImpl = fetch
+} = {}) {
+  const { lat, lon } = resolveGermanCoordinates({ latitude, longitude, city, postalCode });
+  const terms = buildKaufdaSearchTerms(favoriteBrand);
+
+  if (typeof document !== "undefined") {
+    if (kaufdaProxyStatus !== "unavailable") {
+      try {
+        const first = await fetchKaufdaProxyTerm(fetchImpl, terms[0], lat, lon);
+        if (first && first.ok) {
+          kaufdaProxyStatus = "available";
+          const firstOffers = parseKaufdaSearchJSON(await first.json()).offers;
+          const rest = await Promise.all(
+            terms.slice(1).map(async (term) => {
+              try {
+                const res = await fetchKaufdaProxyTerm(fetchImpl, term, lat, lon);
+                if (!res || !res.ok) return [];
+                return parseKaufdaSearchJSON(await res.json()).offers;
+              } catch {
+                return [];
+              }
+            })
+          );
+          return [...firstOffers, ...rest.flat()];
+        }
+        if (first && [403, 404, 405, 501].includes(first.status)) {
+          kaufdaProxyStatus = "unavailable";
+        }
+      } catch {
+        // Fall back to static snapshot.
+      }
+    }
+    return fetchStaticKaufdaSnapshot(fetchImpl, lat, lon);
+  }
+
+  const results = await Promise.all(terms.map((term) => fetchKaufdaDirectTerm(fetchImpl, term, lat, lon)));
+  return results.flat();
 }
 
 async function fetchOffers(fetchImpl, term, zipCode, credentials, acceptLanguage) {
@@ -705,50 +1199,100 @@ async function fetchOffers(fetchImpl, term, zipCode, credentials, acceptLanguage
   return collected;
 }
 
+function deduplicateOffers(allOffers) {
+  const seenIds = new Set();
+  const byKey = new Map();
+  const deduplicated = [];
+  for (const offer of allOffers) {
+    if (seenIds.has(offer.id)) continue;
+    seenIds.add(offer.id);
+    const retailerKey = offer.chain ?? offer.publisherName.toLowerCase().trim();
+    const nameKey = normalizeBrandQuery(offerDisplayName(offer)).replace(/[’‘`']/g, "");
+    const key = [retailerKey, nameKey, offer.price.toFixed(2)].join("|");
+    const existing = byKey.get(key);
+    if (!existing) {
+      const entry = { ...offer };
+      byKey.set(key, entry);
+      deduplicated.push(entry);
+    } else {
+      // Cross-source enrichment: prefer richer unit details, liter price, brand and validity dates.
+      if (existing.pricePerLiter == null && offer.pricePerLiter != null) {
+        existing.pricePerLiter = offer.pricePerLiter;
+      }
+      if (offer.unitDetails && (!existing.unitDetails || offer.unitDetails.length > existing.unitDetails.length)) {
+        existing.unitDetails = offer.unitDetails;
+      }
+      if (!existing.validUntil && offer.validUntil) existing.validUntil = offer.validUntil;
+      if (!existing.validFrom && offer.validFrom) existing.validFrom = offer.validFrom;
+      if (!existing.brand && offer.brand) existing.brand = offer.brand;
+    }
+  }
+  return deduplicated;
+}
+
 /**
- * Concurrently fetches beer offers from the marktguru catalog of the given
- * country (marktguru.at for "AT", marktguru.de for "DE").
+ * Concurrently fetches beer offers for the given country:
+ *  - "AT": marktguru.at
+ *  - "DE": kaufDA / Bonial (live proxy or regional static snapshot) +
+ *          marktguru.de in parallel, merged and deduplicated.
  */
 export async function fetchLiveOffers({
   city = "",
   postalCode = "",
   country = "AT",
   favoriteBrand = "",
+  latitude = null,
+  longitude = null,
   fetchImpl = fetch
 } = {}) {
   const countryCode = normalizeCountry(country);
   const zip = resolvedPostalCode(postalCode, city, countryCode);
-  const credentials = await getMarktguruCredentials(fetchImpl, countryCode);
   const terms = buildSearchTerms(favoriteBrand);
-  const results = await Promise.all(
-    terms.map((term) => fetchOffers(fetchImpl, term, zip, credentials, ACCEPT_LANGUAGE[countryCode]))
-  );
-  const allOffers = results.flat();
 
-  // Deduplicate by offer id and normalized content.
-  const seenIds = new Set();
-  const seenKeys = new Set();
-  const deduplicated = [];
-  for (const offer of allOffers) {
-    const validUntilSec = offer.validUntil ? Math.floor(Date.parse(offer.validUntil) / 1000) : 0;
-    const key = [
-      offer.publisherName.toLowerCase(),
-      offerDisplayName(offer).toLowerCase(),
-      offer.price.toFixed(2),
-      validUntilSec
-    ].join("|");
-    if (!seenIds.has(offer.id)) {
-      seenIds.add(offer.id);
-      if (!seenKeys.has(key)) {
-        seenKeys.add(key);
-        deduplicated.push(offer);
-      }
-    }
+  const fetchMarktguru = async () => {
+    const credentials = await getMarktguruCredentials(fetchImpl, countryCode);
+    const results = await Promise.all(
+      terms.map((term) => fetchOffers(fetchImpl, term, zip, credentials, ACCEPT_LANGUAGE[countryCode]))
+    );
+    return results.flat();
+  };
+
+  if (countryCode === "DE") {
+    const [kaufdaOffers, marktguruOffers] = await Promise.all([
+      fetchKaufdaOffers({ latitude, longitude, city, postalCode, favoriteBrand, fetchImpl }).catch(() => []),
+      fetchMarktguru().catch(() => [])
+    ]);
+    return deduplicateOffers([...kaufdaOffers, ...marktguruOffers]);
   }
-  return deduplicated;
+
+  const allOffers = await fetchMarktguru();
+  return deduplicateOffers(allOffers);
 }
 
 // MARK: - Matching
+
+function formatValidFromPrefix(validFrom, now) {
+  if (!validFrom) return "";
+  const fromMs = parseIsoInstant(validFrom);
+  if (fromMs == null || fromMs <= now) return "";
+  try {
+    const formatted = new Intl.DateTimeFormat("de-DE", {
+      day: "2-digit",
+      month: "2-digit",
+      timeZone: "Europe/Berlin"
+    }).format(new Date(fromMs));
+    const datePart = formatted.endsWith(".") ? formatted : `${formatted}.`;
+    return `ab ${datePart}`;
+  } catch {
+    return "";
+  }
+}
+
+function effectiveUnitDetails(offer, now) {
+  const prefix = formatValidFromPrefix(offer.validFrom, now);
+  if (!prefix) return offer.unitDetails;
+  return offer.unitDetails ? `${prefix} · ${offer.unitDetails}` : prefix;
+}
 
 /** Matches internet beer offers to the nearest real physical store for each retailer chain. */
 export function matchOffers(offers, nearbyStores, sortMode = "unit", cityName = "", favoriteBrand = "") {
@@ -767,6 +1311,7 @@ export function matchOffers(offers, nearbyStores, sortMode = "unit", cityName = 
   const matched = [];
   for (const offer of candidateOffers) {
     const chain = offer.chain;
+    const unitDetails = effectiveUnitDetails(offer, now);
     if (chain) {
       const matchingStores = nearbyStores.filter(
         (store) => store.chain != null && store.chain === chain
@@ -782,7 +1327,7 @@ export function matchOffers(offers, nearbyStores, sortMode = "unit", cityName = 
           price: offer.price,
           formattedPrice: offer.formattedPrice,
           pricePerLiter: offer.pricePerLiter,
-          unitDetails: offer.unitDetails,
+          unitDetails,
           storeName: nearestStore.name,
           storeAddress: nearestStore.address,
           distanceMeters: nearestStore.distanceMeters,
@@ -798,7 +1343,7 @@ export function matchOffers(offers, nearbyStores, sortMode = "unit", cityName = 
           price: offer.price,
           formattedPrice: offer.formattedPrice,
           pricePerLiter: offer.pricePerLiter,
-          unitDetails: offer.unitDetails,
+          unitDetails,
           storeName: chainDisplayName(chain),
           storeAddress: fallbackAddress(chain, cityName),
           distanceMeters: null,
@@ -815,7 +1360,7 @@ export function matchOffers(offers, nearbyStores, sortMode = "unit", cityName = 
         price: offer.price,
         formattedPrice: offer.formattedPrice,
         pricePerLiter: offer.pricePerLiter,
-        unitDetails: offer.unitDetails,
+        unitDetails,
         storeName: offer.publisherName,
         storeAddress: fallbackAddress(null, cityName),
         distanceMeters: null,

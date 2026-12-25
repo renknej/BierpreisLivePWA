@@ -33,6 +33,11 @@ const OVERPASS_ENDPOINTS = [
 ];
 
 const OVERPASS_TIMEOUT_MS = 4500;
+const KAUFDA_SEARCH_ENDPOINTS = [
+  "https://www.kaufda.de/api/search",
+  "https://www.meinprospekt.de/api/search"
+];
+const KAUFDA_TIMEOUT_MS = 6000;
 // After all mirrors failed, report Overpass as unavailable for a short while so
 // the client can switch to its Nominatim fallback without waiting again.
 const OVERPASS_RETRY_INTERVAL_MS = 3 * 60 * 1000;
@@ -131,6 +136,71 @@ async function handleStoresApi(requestUrl, response) {
   response.end(JSON.stringify({ error: "Overpass derzeit nicht erreichbar" }));
 }
 
+/**
+ * Same-origin proxy for kaufDA / MeinProspekt (Bonial) offer search in Germany.
+ * Browser cross-origin requests are blocked by kaufda.de's CORS policy, so
+ * serve.mjs forwards the search query with failover to meinprospekt.de.
+ */
+async function handleKaufdaApi(requestUrl, response) {
+  const query = String(requestUrl.searchParams.get("q") ?? "").trim();
+  const lat = Number(requestUrl.searchParams.get("lat"));
+  const lon = Number(requestUrl.searchParams.get("lon"));
+  const limitParam = Number(requestUrl.searchParams.get("limit") || 100);
+  const offsetParam = Number(requestUrl.searchParams.get("offset") || 0);
+  const limit = Number.isFinite(limitParam) ? Math.min(100, Math.max(1, Math.round(limitParam))) : 100;
+  const offset = Number.isFinite(offsetParam) ? Math.min(300, Math.max(0, Math.round(offsetParam))) : 0;
+
+  if (
+    !query ||
+    query.length > 80 ||
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lon) ||
+    Math.abs(lat) > 90 ||
+    Math.abs(lon) > 180
+  ) {
+    response.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+    response.end(JSON.stringify({ error: "Ungültige Suchparameter" }));
+    return;
+  }
+
+  const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
+  const params = new URLSearchParams({
+    query,
+    lat: String(lat),
+    lng: String(lon),
+    offset: String(offset),
+    limit: String(limit)
+  });
+
+  for (const endpoint of KAUFDA_SEARCH_ENDPOINTS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), KAUFDA_TIMEOUT_MS);
+    try {
+      const upstream = await fetch(`${endpoint}?${params.toString()}`, {
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "BierpreisLive/1.0 (Web)"
+        },
+        signal: controller.signal
+      });
+      if (!upstream.ok) continue;
+      const text = await upstream.text();
+      const data = JSON.parse(text);
+      if (!data || !data.searchResults) continue;
+      response.writeHead(200, headers);
+      response.end(text);
+      return;
+    } catch {
+      // Try mirror endpoint.
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  response.writeHead(502, headers);
+  response.end(JSON.stringify({ error: "kaufDA derzeit nicht erreichbar" }));
+}
+
 const server = createServer(async (request, response) => {
   try {
     if (request.method !== "GET" && request.method !== "HEAD") {
@@ -142,6 +212,10 @@ const server = createServer(async (request, response) => {
     const requestUrl = new URL(request.url || "/", `http://${request.headers.host || "localhost"}`);
     if (requestUrl.pathname === "/api/stores" || requestUrl.pathname.endsWith("/api/stores")) {
       await handleStoresApi(requestUrl, response);
+      return;
+    }
+    if (requestUrl.pathname === "/api/kaufda" || requestUrl.pathname.endsWith("/api/kaufda")) {
+      await handleKaufdaApi(requestUrl, response);
       return;
     }
     let pathname;

@@ -72,7 +72,16 @@ const CHAIN_SEARCH_TERMS = Object.freeze({
   TRINKGUT: "trinkgut",
   GETRAENKE_HOFFMANN: "Getränke Hoffmann",
   HOL_AB: "Hol'ab",
-  FRISTO: "Fristo"
+  FRISTO: "Fristo",
+  NAHKAUF: "nahkauf",
+  COMBI: "Combi",
+  ALLDRINK: "alldrink",
+  GETRAENKEWELT: "Getränkewelt",
+  THOMAS_PHILIPPS: "Thomas Philipps",
+  BUDNI: "budni",
+  ALNATURA: "Alnatura",
+  HIT: "HIT",
+  V_MARKT: "V-Markt"
 });
 
 const ALLOWED_NOMINATIM_SHOP_TYPES = new Set(["supermarket", "convenience", "beverages"]);

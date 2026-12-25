@@ -11,7 +11,8 @@ import {
   matchOffers,
   NoOffersFoundError,
   normalizeBrandQuery,
-  sortDeals
+  sortDeals,
+  suggestedBrandsForCountry
 } from "./beer-service.js";
 import {
   DEFAULT_CITY,
@@ -341,7 +342,7 @@ function renderBrandDialog() {
   const normalizedQuery = normalizeBrandQuery(query);
   if (submit) submit.disabled = !query;
 
-  const brands = collectAvailableBrands(state.deals);
+  const brands = collectAvailableBrands(state.deals, suggestedBrandsForCountry(state.country));
   const favKey = normalizeBrandQuery(state.favoriteBrand);
   if (favKey && !brands.some((entry) => entry.key === favKey)) {
     brands.unshift({ name: state.favoriteBrand, key: favKey, count: 0 });
@@ -500,7 +501,9 @@ async function refresh() {
       city: resolved.city,
       postalCode: resolved.postalCode,
       favoriteBrand: state.favoriteBrand,
-      country: resolved.country
+      country: resolved.country,
+      latitude: resolved.latitude,
+      longitude: resolved.longitude
     });
     let stores = await overpassPromise;
     if (stores.length === 0) {

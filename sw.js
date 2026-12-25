@@ -6,7 +6,7 @@
  */
 
 const CACHE_PREFIX = "bierpreislive-";
-const CACHE_VERSION = "bierpreislive-v3";
+const CACHE_VERSION = "bierpreislive-v4";
 
 const PRECACHE_PATHS = [
   "./",
@@ -56,8 +56,8 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // Never cache the store-lookup proxy; live data is fetched fresh.
-  if (url.pathname === "/api/stores" || url.pathname.endsWith("/api/stores")) return;
+  // Never cache same-origin API proxies (/api/stores, /api/kaufda); live data is fetched fresh.
+  if (url.pathname.startsWith("/api/") || url.pathname.includes("/api/")) return;
 
   event.respondWith(
     (async () => {

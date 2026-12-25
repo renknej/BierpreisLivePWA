@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  buildKaufdaSearchTerms,
   buildSearchTerms,
   classifyChain,
   collectAvailableBrands,
@@ -19,13 +20,18 @@ import {
   matchOffers,
   normalizeBrandQuery,
   offerDisplayName,
+  parseKaufdaSearchJSON,
   parseMarktguruSearchJSON,
   parseNumericPrice,
   parsePricePerLiter,
   resetCredentialCache,
+  resetKaufdaProxyCache,
   resolvedPostalCode,
+  selectStaticKaufdaOffers,
   sortDeals,
-  SUGGESTED_BEER_BRANDS
+  SUGGESTED_BEER_BRANDS,
+  SUGGESTED_BEER_BRANDS_DE,
+  suggestedBrandsForCountry
 } from "../js/beer-service.js";
 
 const VALID_UNTIL = "2099-12-24T22:59:59.000Z";
@@ -53,6 +59,12 @@ test("parsePricePerLiter handles common formats", () => {
   assert.equal(parsePricePerLiter("(1.- / l)"), 1.0);
   assert.equal(parsePricePerLiter("1 Liter = 1.54"), 1.54);
   assert.equal(parsePricePerLiter("1l=3.18"), 3.18);
+  assert.equal(parsePricePerLiter("(1 Liter = 2,02 €)"), 2.02);
+  assert.equal(parsePricePerLiter("1,58 € / 1,0 l"), 1.58);
+  assert.equal(parsePricePerLiter("je Fl=1.13"), null);
+  assert.equal(parsePricePerLiter("(1 kg = 9.16 - 12.73)"), null);
+  assert.equal(parsePricePerLiter("EUR 14,75 / 1,0 kg"), null);
+  assert.equal(parsePricePerLiter("1.19 / Fl"), null);
   assert.equal(parsePricePerLiter(""), null);
   assert.equal(parsePricePerLiter("kein Preis"), null);
 });
@@ -596,13 +608,14 @@ test("fetchLiveOffers queries favoriteBrand first", async () => {
   resetCredentialCache();
 });
 
-// MARK: - Germany (marktguru.de)
+// MARK: - Germany (kaufDA + marktguru.de)
 
 test("classifyChain recognises German chains", () => {
   assert.equal(classifyChain("ALDI NORD"), "ALDI");
   assert.equal(classifyChain("ALDI SÜD"), "ALDI");
   assert.equal(classifyChain("EDEKA Center"), "EDEKA");
   assert.equal(classifyChain("E center"), "EDEKA");
+  assert.equal(classifyChain("nah & gut"), "EDEKA");
   assert.equal(classifyChain("Marktkauf"), "MARKTKAUF");
   assert.equal(classifyChain("REWE City"), "REWE");
   assert.equal(classifyChain("Kaufland"), "KAUFLAND");
@@ -613,6 +626,15 @@ test("classifyChain recognises German chains", () => {
   assert.equal(classifyChain("trinkgut"), "TRINKGUT");
   assert.equal(classifyChain("Getränke Hoffmann"), "GETRAENKE_HOFFMANN");
   assert.equal(classifyChain("Hol'ab! Getränkemarkt"), "HOL_AB");
+  assert.equal(classifyChain("nahkauf"), "NAHKAUF");
+  assert.equal(classifyChain("combi"), "COMBI");
+  assert.equal(classifyChain("Profi Getränke - Alldrink"), "ALLDRINK");
+  assert.equal(classifyChain("Getränkewelt Dünnwald"), "GETRAENKEWELT");
+  assert.equal(classifyChain("Thomas Philipps"), "THOMAS_PHILIPPS");
+  assert.equal(classifyChain("budni"), "BUDNI");
+  assert.equal(classifyChain("Alnatura"), "ALNATURA");
+  assert.equal(classifyChain("HIT Markt"), "HIT");
+  assert.equal(classifyChain("V-Markt"), "V_MARKT");
   assert.equal(classifyChain("Sparkasse"), null);
   // Austrian chains keep working.
   assert.equal(classifyChain("HOFER"), "HOFER");
@@ -663,20 +685,100 @@ test("beer garden furniture is not treated as a beer offer", () => {
   assert.equal(offers[0].pricePerLiter, 1.1);
 });
 
-test("fetchLiveOffers uses marktguru.de credentials and German zip for country DE", async () => {
+test("fetchLiveOffers combines kaufDA and marktguru.de for country DE and enriches duplicates", async () => {
   resetCredentialCache();
-  const requests = [];
+  resetKaufdaProxyCache();
+  const marktguruRequests = [];
+  const kaufdaRequests = [];
   const fetchImpl = async (url, options = {}) => {
     if (url.endsWith("/api/v1/configurations/web")) {
       assert.match(url, /^https:\/\/api\.marktguru\.de\//);
       return { ok: true, headers: new Headers({ "x-clientkey": "deKey" }) };
     }
-    requests.push({ url, options });
+    const parsed = new URL(url);
+    if (parsed.host === "www.kaufda.de") {
+      kaufdaRequests.push({ url, options });
+      if (parsed.searchParams.get("query") === "Bier") {
+        return {
+          ok: true,
+          json: async () => ({
+            searchResults: {
+              contents: {
+                brochures: [
+                  {
+                    content: {
+                      id: "bro-1",
+                      validFrom: "2026-12-20T00:00:00.000+0100",
+                      validUntil: VALID_UNTIL
+                    }
+                  }
+                ],
+                offers: [
+                  {
+                    id: "kd-1",
+                    publisherName: "REWE",
+                    brand: "Turmbräu",
+                    title: "Premium Pils",
+                    parentContent: { id: "bro-1" },
+                    categoryPaths: [[{ id: "DE-1496", name: "Bier" }]],
+                    prices: { mainPrice: 0.49, priceByBaseUnit: "(1 l = 0.98)" }
+                  },
+                  {
+                    id: "kd-2",
+                    publisherName: "Lidl",
+                    brand: "Beck’s",
+                    title: "Pils",
+                    parentContent: { id: "bro-1" },
+                    categoryPaths: [[{ id: "DE-1496", name: "Bier" }]],
+                    prices: { mainPrice: 0.75, priceByBaseUnit: "1 l = 1.50" }
+                  }
+                ]
+              }
+            }
+          })
+        };
+      }
+      return { ok: true, json: async () => ({ searchResults: { contents: { offers: [], brochures: [] } } }) };
+    }
+
+    marktguruRequests.push({ url, options });
+    if (parsed.searchParams.get("q") === "Bier") {
+      return {
+        ok: true,
+        json: async () => ({
+          totalResults: 1,
+          results: [
+            {
+              id: 501,
+              brand: { name: "Beck's" },
+              product: { name: "Pils" },
+              advertisers: [{ name: "Lidl" }],
+              description: "0,5-l-Dose",
+              categories: [{ name: "Bier" }],
+              price: 0.75,
+              referencePrice: 1.5,
+              unit: { shortName: "l" },
+              validityDates: [{ to: VALID_UNTIL }]
+            }
+          ]
+        })
+      };
+    }
     return { ok: true, json: async () => ({ totalResults: 0, results: [] }) };
   };
-  await fetchLiveOffers({ city: "München", postalCode: "", country: "DE", fetchImpl });
-  assert.equal(requests.length, 6);
-  for (const entry of requests) {
+
+  const offers = await fetchLiveOffers({
+    city: "München",
+    postalCode: "",
+    country: "DE",
+    latitude: 48.1374,
+    longitude: 11.5755,
+    fetchImpl
+  });
+
+  assert.equal(marktguruRequests.length, 6);
+  assert.equal(kaufdaRequests.length, 6);
+  for (const entry of marktguruRequests) {
     const parsed = new URL(entry.url);
     assert.equal(parsed.host, "api.marktguru.de");
     assert.equal(parsed.searchParams.get("zipCode"), "80331");
@@ -684,12 +786,271 @@ test("fetchLiveOffers uses marktguru.de credentials and German zip for country D
     assert.equal(entry.options.headers["X-ClientKey"], "deKey");
     assert.equal(entry.options.headers["Accept-Language"], "de-DE,de;q=0.9");
   }
+  for (const entry of kaufdaRequests) {
+    const parsed = new URL(entry.url);
+    assert.equal(parsed.searchParams.get("lat"), "48.1374");
+    assert.equal(parsed.searchParams.get("lng"), "11.5755");
+  }
+
+  // REWE from kaufDA + Beck's deduplicated & enriched with marktguru's package description.
+  assert.equal(offers.length, 2);
+  const rewe = offers.find((entry) => entry.chain === "REWE");
+  const becks = offers.find((entry) => entry.chain === "LIDL");
+  assert.ok(rewe);
+  assert.equal(rewe.price, 0.49);
+  assert.ok(becks);
+  assert.match(becks.unitDetails, /0,5-l-Dose/);
+
   // Credentials are cached per country: AT still uses marktguru.at.
   const atCredentials = await getMarktguruCredentials(async () => {
     throw new Error("offline");
   }, "AT");
   assert.equal(atCredentials.host, "api.marktguru.at");
   resetCredentialCache();
+});
+
+test("parseKaufdaSearchJSON joins brochure dates, flags beer mixes and rejects false positives", () => {
+  const payload = {
+    searchResults: {
+      metadata: { contentCount: { offer: 8 } },
+      contents: {
+        brochures: [
+          {
+            content: {
+              id: "b-penny",
+              validFrom: "2099-01-05T00:00:00.000+0100",
+              validUntil: VALID_UNTIL
+            }
+          }
+        ],
+        offers: [
+          {
+            id: "ok-pils",
+            publisherName: "Penny",
+            brand: "Krombacher",
+            title: "Pils",
+            parentContent: { id: "b-penny" },
+            categoryPaths: [[{ id: "DE-1496", name: "Bier" }, { id: "DE-96570862", name: "Pils" }]],
+            prices: { mainPrice: 0.65, priceByBaseUnit: "(1 l = 1.30)" }
+          },
+          {
+            id: "mix-offer",
+            publisherName: "Penny",
+            brand: "Karlsberg",
+            title: "Mixery",
+            parentContent: { id: "b-penny" },
+            categoryPaths: [[{ id: "DE-1496", name: "Bier" }, { id: "DE-30528561", name: "Bier-Mix" }]],
+            prices: { mainPrice: 0.88, priceByBaseUnit: "(1 l = 1.76)" }
+          },
+          {
+            id: "af-offer",
+            publisherName: "Penny",
+            brand: "Jever",
+            title: "Fun",
+            parentContent: { id: "b-penny" },
+            categoryPaths: [[{ id: "DE-1496", name: "Bier" }, { id: "DE-107191160", name: "alkoholfreies Bier" }]],
+            prices: { mainPrice: 0.79, priceByBaseUnit: "(1 l = 1.58)" }
+          },
+          {
+            id: "bad-baguette",
+            publisherName: "EDEKA",
+            brand: null,
+            title: "Weizen-baguette",
+            categoryPaths: [[{ id: "DE-1", name: "Backwaren" }]],
+            prices: { mainPrice: 0.59, priceByBaseUnit: "" }
+          },
+          {
+            id: "bad-poultry",
+            publisherName: "REWE",
+            brand: null,
+            title: "Premium Geflügelrolle",
+            categoryPaths: [[{ id: "DE-2", name: "Fleisch" }, { id: "DE-1496", name: "Bier" }]],
+            prices: { mainPrice: 0.99, priceByBaseUnit: "" }
+          },
+          {
+            id: "bad-pong",
+            publisherName: "Rossmann",
+            brand: null,
+            title: "Bier- oder Champagner-Pong",
+            categoryPaths: [[{ id: "DE-3", name: "Party-Sets" }, { id: "DE-4", name: "Bier-Pong-Set" }]],
+            prices: { mainPrice: 4.99, priceByBaseUnit: "" }
+          },
+          {
+            id: "bad-ikea",
+            publisherName: "IKEA",
+            brand: "STEGESUND",
+            title: "Regal Bambus hell",
+            categoryPaths: [],
+            prices: { mainPrice: 39.99, priceByBaseUnit: "" }
+          },
+          {
+            id: "bad-coupon",
+            publisherName: "Penny",
+            brand: "Naturgut",
+            title: "20 % Coupon",
+            categoryPaths: [[{ id: "DE-5", name: "Coupons" }]],
+            prices: { mainPrice: 0, priceByBaseUnit: "" }
+          }
+        ]
+      }
+    }
+  };
+
+  const parsed = parseKaufdaSearchJSON(payload);
+  assert.equal(parsed.totalResults, 8);
+  assert.equal(parsed.offers.length, 3);
+  assert.deepEqual(
+    parsed.offers.map((entry) => [entry.id, entry.isPureBeer]),
+    [
+      ["kaufda-ok-pils", true],
+      ["kaufda-mix-offer", false],
+      ["kaufda-af-offer", false]
+    ]
+  );
+  assert.equal(parsed.offers[0].chain, "PENNY");
+  assert.equal(parsed.offers[0].pricePerLiter, 1.3);
+  assert.equal(parsed.offers[0].validUntil, VALID_UNTIL);
+  assert.ok(parsed.offers[0].validFrom.startsWith("2099-01-0"));
+});
+
+test("matchOffers prepends 'ab DD.MM.' for future validFrom and omits it once active", () => {
+  const futureStart = "2099-12-28T00:00:00.000+0100";
+  const pastStart = "2020-01-01T00:00:00.000Z";
+  const futureOffer = offer({
+    id: "upcoming",
+    brand: "Turmbräu",
+    title: "Pils",
+    publisherName: "REWE",
+    chain: "REWE",
+    unitDetails: "0,98 €/l",
+    validFrom: futureStart
+  });
+  const activeOffer = offer({
+    id: "active",
+    brand: "Krombacher",
+    title: "Pils",
+    publisherName: "REWE",
+    chain: "REWE",
+    unitDetails: "1,30 €/l",
+    validFrom: pastStart
+  });
+  const matched = matchOffers([futureOffer, activeOffer], [], "unit", "München");
+  const upcomingDeal = matched.find((d) => d.id === "upcoming");
+  const activeDeal = matched.find((d) => d.id === "active");
+  assert.equal(upcomingDeal.unitDetails, "ab 28.12. · 0,98 €/l");
+  assert.equal(activeDeal.unitDetails, "1,30 €/l");
+});
+
+test("browser static hosting falls back from /api/kaufda 404 to data/de-offers.json", async () => {
+  resetCredentialCache();
+  resetKaufdaProxyCache();
+  const previousDocument = globalThis.document;
+  globalThis.document = { baseURI: "https://example.github.io/BierpreisLivePWA/" };
+  const calledUrls = [];
+
+  try {
+    const fetchImpl = async (url) => {
+      calledUrls.push(url);
+      if (url.includes("/api/kaufda")) {
+        return { ok: false, status: 404, json: async () => ({}) };
+      }
+      if (url.endsWith("/data/de-offers.json")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            version: 1,
+            hubs: [
+              { name: "Berlin", lat: 52.52, lon: 13.405 },
+              { name: "München", lat: 48.1374, lon: 11.5755 }
+            ],
+            offers: [
+              {
+                id: "kaufda-muc",
+                brand: "Augustiner",
+                title: "Helles",
+                publisherName: "EDEKA",
+                chain: "EDEKA",
+                price: 16.99,
+                formattedPrice: "16,99 €",
+                pricePerLiter: 1.7,
+                unitDetails: "1,70 €/l",
+                validFrom: null,
+                validUntil: VALID_UNTIL,
+                isPureBeer: true,
+                hubs: [1]
+              },
+              {
+                id: "kaufda-ber",
+                brand: "Berliner Kindl",
+                title: "Pils",
+                publisherName: "REWE",
+                chain: "REWE",
+                price: 11.99,
+                formattedPrice: "11,99 €",
+                pricePerLiter: 1.2,
+                unitDetails: "1,20 €/l",
+                validFrom: null,
+                validUntil: VALID_UNTIL,
+                isPureBeer: true,
+                hubs: [0]
+              }
+            ]
+          })
+        };
+      }
+      if (url.endsWith("/api/v1/configurations/web")) {
+        return { ok: true, headers: new Headers() };
+      }
+      return { ok: true, json: async () => ({ totalResults: 0, results: [] }) };
+    };
+
+    const offers = await fetchLiveOffers({
+      city: "München",
+      postalCode: "80331",
+      country: "DE",
+      latitude: 48.1374,
+      longitude: 11.5755,
+      fetchImpl
+    });
+
+    assert.equal(calledUrls.filter((u) => u.includes("/api/kaufda")).length, 1);
+    assert.ok(calledUrls.some((u) => u.endsWith("/data/de-offers.json")));
+    assert.equal(offers.length, 1);
+    assert.equal(offers[0].id, "kaufda-muc");
+    assert.equal(offers[0].chain, "EDEKA");
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+    resetKaufdaProxyCache();
+    resetCredentialCache();
+  }
+});
+
+test("selectStaticKaufdaOffers drops expired offers and falls back to nearest hub", () => {
+  const snapshot = {
+    version: 1,
+    hubs: [
+      { name: "Berlin", lat: 52.52, lon: 13.405 },
+      { name: "München", lat: 48.1374, lon: 11.5755 }
+    ],
+    offers: [
+      { id: "live", validUntil: VALID_UNTIL, hubs: [1] },
+      { id: "expired", validUntil: "2020-01-01T00:00:00.000Z", hubs: [1] }
+    ]
+  };
+  const selected = selectStaticKaufdaOffers(snapshot, 47.6, 12.2);
+  assert.deepEqual(selected.map((o) => o.id), ["live"]);
+  assert.equal("hubs" in selected[0], false);
+});
+
+test("suggestedBrandsForCountry returns German brands for DE and Austrian for AT", () => {
+  assert.equal(suggestedBrandsForCountry("AT"), SUGGESTED_BEER_BRANDS);
+  assert.equal(suggestedBrandsForCountry("DE"), SUGGESTED_BEER_BRANDS_DE);
+  assert.ok(SUGGESTED_BEER_BRANDS_DE.includes("Krombacher"));
+  assert.ok(SUGGESTED_BEER_BRANDS_DE.includes("Beck's"));
+  assert.ok(SUGGESTED_BEER_BRANDS_DE.includes("Bitburger"));
+  assert.deepEqual(buildKaufdaSearchTerms("Augustiner")[0], "Augustiner");
 });
 
 test("buckwheat (Buchweizen) is not treated as Weizen beer", () => {

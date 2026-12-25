@@ -20,14 +20,20 @@ Weitere Screenshots: [Querformat Smartphone](docs/screenshots/landscape-phone.pn
   über die Angebots-ID zusammen. Der kurzlebige `x-clientkey` wird über
   `GET /api/v1/configurations/web` aktualisiert (Fallback auf die öffentlichen
   Web-Zugangsdaten).
-- **Deutschland (marktguru.de):** Liegt der Standort in Deutschland (Nominatim
-  `country_code=de`, Fallback: Koordinaten-Check mit grobem Österreich-Umriss), nutzt die
-  App automatisch `api.marktguru.de` mit den öffentlichen DE-Web-Zugangsdaten und der
-  5-stelligen PLZ. Unterstützte deutsche Ketten: ALDI (Nord/Süd), EDEKA/E center,
-  Marktkauf, REWE, Kaufland, Netto, NORMA, Globus, Handelshof, tegut, famila, PENNY,
-  Lidl, METRO sowie Getränkemärkte (trinkgut, Getränke Hoffmann, Hol'ab!, Fristo).
-  Hinweis: marktguru.de listet derzeit v. a. Kaufland, Lidl, ALDI und METRO – REWE/EDEKA
-  liefern dort aktuell keine Bier-Angebote.
+- **Deutschland (kaufDA / Bonial + marktguru.de):** Liegt der Standort in Deutschland
+  (Nominatim `country_code=de`, Fallback: Koordinaten-Check mit grobem Österreich-Umriss),
+  kombiniert die App zwei Quellen parallel und führt identische Angebote zusammen:
+  - **kaufDA / MeinProspekt (Bonial):** deckt über 1.500 deutsche Händler ab – u. a.
+    REWE, EDEKA, E center, Marktkauf, nahkauf, PENNY, Netto (Marken-Discount & Scottie),
+    Kaufland, Lidl, ALDI (Nord/Süd), NORMA, Globus, Handelshof, tegut, famila, Combi,
+    HIT, V-Markt, Thomas Philipps, budni, Alnatura, Denns, METRO sowie Getränkemärkte
+    (trinkgut, alldrink, Getränkewelt, Getränke Hoffmann, Hol'ab!, Fristo). Mit
+    `serve.mjs` live über den Same-Origin-Proxy `/api/kaufda` (Failover auf
+    `meinprospekt.de`); auf rein statischem Hosting (z. B. GitHub Pages) automatisch über
+    den regionalisierten Snapshot `data/de-offers.json` (16 deutsche Regionen, per
+    GitHub Action 2× täglich aktualisiert).
+  - **marktguru.de:** läuft direkt per CORS im Browser mit (inkl. 5-stelliger PLZ,
+    freier Lieblingsmarken-Suche und Gebindegrößen).
 - **Nur Bier:** Getränke- und Biersortiment-Filter inklusive Ausschluss von Backwaren
   mit Bier-Schlagwörtern (z. B. „Weizenmehl“, „Bierteig“, „Brot“, „Gebäck“) – wie in
   der iOS- und Android-App.
@@ -72,13 +78,15 @@ npm start                # entspricht: node serve.mjs
 # → http://127.0.0.1:5173
 ```
 
-`serve.mjs` ist ein abhängigkeitsfreier Entwicklungsserver mit zwei Aufgaben:
+`serve.mjs` ist ein abhängigkeitsfreier Entwicklungsserver mit drei Aufgaben:
 
 1. Ausliefern der statischen Dateien (inkl. korrekter MIME-Typen, u. a.
    `application/manifest+json` für `.webmanifest`), `Cache-Control: no-cache`.
 2. Same-Origin-Proxy `GET /api/stores?lat=…&lon=…&radius=…` für die Overpass-Abfrage
    (setzt einen echten `User-Agent`, fragt die Overpass-Spiegel parallel ab und
    beantwortet Anfragen bei einem Ausfall bis zu 3 Minuten lang sofort mit HTTP 502).
+3. Same-Origin-Proxy `GET /api/kaufda?q=…&lat=…&lon=…` für die deutsche kaufDA-
+   Angebotssuche (mit automatischem Failover auf `meinprospekt.de`).
 
 Konfiguration über Umgebungsvariablen: `PORT` (Standard `5173`), `HOST`
 (Standard `127.0.0.1`; z. B. `HOST=0.0.0.0` für Zugriff vom Smartphone im WLAN).
@@ -145,10 +153,10 @@ und keine kostenpflichtigen Dienste.
   `display: standalone`, Theme `#f7f0df`, Hintergrund `#b85c05`, Icons
   `icons/icon-192.png`, `icons/icon-512.png`, `icons/icon-maskable-512.png`
   (erzeugt aus dem iOS-App-Icon).
-- **`sw.js`** (`bierpreislive-v2`): precacht die App-Shell (HTML, CSS, JS, Manifest,
+- **`sw.js`** (`bierpreislive-v4`): precacht die App-Shell (HTML, CSS, JS, Manifest,
   Icons), holt same-origin GET-Anfragen network-first mit Cache-Update und fällt bei
   Netzfehlern auf den Cache zurück; Navigationen liefern offline das gecachte
-  `index.html`. `/api/stores` wird nie gecacht.
+  `index.html`. `/api/*`-Endpunkte (`/api/stores`, `/api/kaufda`) werden nie gecacht.
 - **Offline-Start:** Die App erkennt `navigator.onLine === false`, zeigt sofort die
   gecachten Angebote und den Hinweis an. Schlägt das Laden trotz vermeintlicher
   Verbindung fehl (z. B. Captive Portal), greift sie nach dem Fehlschlag auf denselben
@@ -166,7 +174,7 @@ und keine kostenpflichtigen Dienste.
 npm test                 # entspricht: node --test tests/*.test.mjs
 ```
 
-51 Tests (alle grün, inkl. Deutschland-Unterstützung):
+56 Tests (alle grün, inkl. Deutschland-Unterstützung mit kaufDA + marktguru.de):
 
 - `tests/beer-service.test.mjs` (20 Tests): Preis-/Literpreis-Erkennung, Ketten-
   Klassifizierung, Angebotsnamen, Formatierung, marktguru-Parsing, Filial-Matching
