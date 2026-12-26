@@ -6,7 +6,7 @@
  */
 
 const CACHE_PREFIX = "bierpreislive-";
-const CACHE_VERSION = "bierpreislive-v5";
+const CACHE_VERSION = "bierpreislive-v6";
 
 const PRECACHE_PATHS = [
   "./",
