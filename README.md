@@ -155,9 +155,9 @@ und keine kostenpflichtigen Dienste.
 
 - **`manifest.webmanifest`**: Name/Kurzname „BierpreisLive“, `lang: de-AT`,
   `display: standalone`, Theme `#f7f0df`, Hintergrund `#b85c05`, Icons
-  `icons/icon-192.png`, `icons/icon-512.png`, `icons/icon-maskable-512.png`
+  `icons/icon-192-v2.png`, `icons/icon-512-v2.png`, `icons/icon-maskable-512-v2.png`
   (erzeugt aus dem iOS-App-Icon).
-- **`sw.js`** (`bierpreislive-v5`): precacht die App-Shell (HTML, CSS, JS, Manifest,
+- **`sw.js`** (`bierpreislive-v7`): precacht die App-Shell (HTML, CSS, JS, Manifest,
   Icons), holt same-origin GET-Anfragen network-first mit Cache-Update und fällt bei
   Netzfehlern auf den Cache zurück; Navigationen liefern offline das gecachte
   `index.html`. `/api/*`-Endpunkte (`/api/stores`, `/api/kaufda`) werden nie gecacht.

@@ -6,7 +6,7 @@
  */
 
 const CACHE_PREFIX = "bierpreislive-";
-const CACHE_VERSION = "bierpreislive-v6";
+const CACHE_VERSION = "bierpreislive-v7";
 
 const PRECACHE_PATHS = [
   "./",
@@ -17,11 +17,11 @@ const PRECACHE_PATHS = [
   "js/location-service.js",
   "js/background.js",
   "manifest.webmanifest",
-  "icons/favicon-32.png",
-  "icons/icon-192.png",
-  "icons/icon-512.png",
-  "icons/icon-maskable-512.png",
-  "icons/apple-touch-icon.png"
+  "icons/favicon-32-v2.png",
+  "icons/icon-192-v2.png",
+  "icons/icon-512-v2.png",
+  "icons/icon-maskable-512-v2.png",
+  "icons/apple-touch-icon-v2.png"
 ];
 
 const scopeUrl = (path) => new URL(path, self.location.href).href;
