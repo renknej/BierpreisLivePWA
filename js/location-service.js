@@ -17,6 +17,38 @@ export const DEFAULT_LONGITUDE = 16.3738;
 export const DEFAULT_POSTAL_CODE = "1010";
 export const DEFAULT_CITY = "Wien";
 export const DEFAULT_COUNTRY = "AT";
+export const DEFAULT_LOCATION_PRESET_ID = "auto";
+
+export const LOCATION_PRESETS = Object.freeze([
+  Object.freeze({
+    id: "auto",
+    label: "Aktueller Standort",
+    subtitle: "GPS · Automatisch",
+    country: null,
+    city: null,
+    postalCode: null,
+    latitude: null,
+    longitude: null
+  }),
+  // Österreich (AT)
+  Object.freeze({ id: "at-wien", label: "Wien", subtitle: "1010 · Innere Stadt", country: "AT", city: "Wien", postalCode: "1010", latitude: 48.2082, longitude: 16.3738 }),
+  Object.freeze({ id: "at-graz", label: "Graz", subtitle: "8010 · Zentrum", country: "AT", city: "Graz", postalCode: "8010", latitude: 47.0707, longitude: 15.4395 }),
+  Object.freeze({ id: "at-linz", label: "Linz", subtitle: "4020 · Zentrum", country: "AT", city: "Linz", postalCode: "4020", latitude: 48.3069, longitude: 14.2858 }),
+  Object.freeze({ id: "at-salzburg", label: "Salzburg", subtitle: "5020 · Altstadt", country: "AT", city: "Salzburg", postalCode: "5020", latitude: 47.8095, longitude: 13.055 }),
+  Object.freeze({ id: "at-innsbruck", label: "Innsbruck", subtitle: "6020 · Zentrum", country: "AT", city: "Innsbruck", postalCode: "6020", latitude: 47.2692, longitude: 11.4041 }),
+  // Deutschland (DE)
+  Object.freeze({ id: "de-muenchen", label: "München", subtitle: "80331 · Marienplatz", country: "DE", city: "München", postalCode: "80331", latitude: 48.1374, longitude: 11.5755 }),
+  Object.freeze({ id: "de-berlin", label: "Berlin", subtitle: "10115 · Mitte", country: "DE", city: "Berlin", postalCode: "10115", latitude: 52.52, longitude: 13.405 }),
+  Object.freeze({ id: "de-hamburg", label: "Hamburg", subtitle: "20095 · Altstadt", country: "DE", city: "Hamburg", postalCode: "20095", latitude: 53.5511, longitude: 9.9937 }),
+  Object.freeze({ id: "de-koeln", label: "Köln", subtitle: "50667 · Innenstadt", country: "DE", city: "Köln", postalCode: "50667", latitude: 50.9375, longitude: 6.9603 }),
+  Object.freeze({ id: "de-frankfurt", label: "Frankfurt", subtitle: "60311 · Zentrum", country: "DE", city: "Frankfurt am Main", postalCode: "60311", latitude: 50.1109, longitude: 8.6821 }),
+  Object.freeze({ id: "de-passau", label: "Passau", subtitle: "94032 · Grenzregion", country: "DE", city: "Passau", postalCode: "94032", latitude: 48.5665, longitude: 13.4312 })
+]);
+
+export function findLocationPreset(presetId) {
+  const id = String(presetId ?? "").trim();
+  return LOCATION_PRESETS.find((entry) => entry.id === id) ?? LOCATION_PRESETS[0];
+}
 
 // Coarse outline of Austria (lon, lat). Precise enough to tell Austria from
 // the overlapping German bounding box (e.g. Munich, Passau, Freilassing vs.
@@ -219,9 +251,24 @@ export async function reverseGeocodeNominatim(latitude, longitude, fetchImpl = f
  * Anything outside both countries (or without permission) falls back to Vienna.
  */
 export async function resolveLocation({
+  presetId = DEFAULT_LOCATION_PRESET_ID,
   geolocate = getBrowserPosition,
   reverseGeocode = reverseGeocodeNominatim
 } = {}) {
+  const preset = findLocationPreset(presetId);
+  if (preset.id !== DEFAULT_LOCATION_PRESET_ID) {
+    return {
+      latitude: preset.latitude,
+      longitude: preset.longitude,
+      city: preset.city,
+      postalCode: preset.postalCode,
+      country: normalizeCountry(preset.country),
+      usedFallback: false,
+      isTestLocation: true,
+      presetId: preset.id
+    };
+  }
+
   const safeReverse = async (lat, lon) => {
     try {
       return await reverseGeocode(lat, lon);
@@ -255,7 +302,16 @@ export async function resolveLocation({
   const city = String(geocoded?.city ?? "").trim() || COUNTRY_DEFAULTS[country].city;
   const postalCode = String(geocoded?.postalCode ?? "").trim() || fallbackPostalCode(city, country);
 
-  return { latitude, longitude, city, postalCode, country, usedFallback };
+  return {
+    latitude,
+    longitude,
+    city,
+    postalCode,
+    country,
+    usedFallback,
+    isTestLocation: false,
+    presetId: DEFAULT_LOCATION_PRESET_ID
+  };
 }
 
 function isDepartmentStore(name) {

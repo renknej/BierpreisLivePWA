@@ -41,6 +41,8 @@
           </div>
           <button type="button" id="brand-button" class="brand-button"
             aria-haspopup="dialog" aria-expanded="false" aria-controls="brand-dialog"></button>
+          <button type="button" id="location-button" class="location-button"
+            aria-haspopup="dialog" aria-expanded="false" aria-controls="location-dialog"></button>
           <span class="controls-spacer"></span>
           <button type="button" id="refresh-button" class="refresh-button" aria-label="Angebote aktualisieren"></button>
         </footer>
@@ -66,6 +68,20 @@
       </form>
 
       <div id="brand-dialog-body" class="brand-dialog-body"></div>
+    </div>
+  </dialog>
+
+  <dialog id="location-dialog" class="brand-dialog location-dialog" aria-labelledby="location-dialog-title">
+    <div class="brand-dialog-panel">
+      <div class="brand-dialog-header">
+        <div>
+          <h2 id="location-dialog-title" class="brand-dialog-title">Standort wählen</h2>
+          <p class="brand-dialog-subtitle">Standard ist dein aktueller GPS-Standort. Zum Testen sind Orte in Österreich und Deutschland wählbar.</p>
+        </div>
+        <button type="button" id="location-dialog-close" class="brand-dialog-close" aria-label="Schließen"></button>
+      </div>
+
+      <div id="location-dialog-body" class="brand-dialog-body"></div>
     </div>
   </dialog>
 

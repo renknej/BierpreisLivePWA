@@ -98,15 +98,26 @@ button:focus-visible {
 .hero-col {
   flex: 1 1 auto;
   min-height: 0;
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   padding-top: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.hero-col::-webkit-scrollbar {
+  display: none;
 }
 
 .hero-spacer {
   flex: 1 1 0;
-  min-height: 8px;
+  min-height: 10px;
 }
 
 .deals-col {
@@ -119,12 +130,15 @@ button:focus-visible {
 /* ---------- Store header ---------- */
 
 .store-header {
+  flex-shrink: 0;
   width: 100%;
+  padding: 0 var(--hpad);
   display: flex;
   justify-content: center;
 }
 
 .store-button {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -136,6 +150,7 @@ button:focus-visible {
 }
 
 .store-name-row {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -144,6 +159,7 @@ button:focus-visible {
 }
 
 .store-name {
+  flex-shrink: 0;
   font-size: 20px;
   font-weight: 700;
   color: var(--dark-brown);
@@ -161,18 +177,20 @@ button:focus-visible {
 }
 
 .store-address {
+  flex-shrink: 0;
   font-size: 14px;
   font-weight: 500;
   color: var(--address-brown);
   line-height: 1.3;
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
 }
 
 .store-distance {
+  flex-shrink: 0;
   font-size: 12px;
   font-weight: 600;
   color: var(--distance-brown);
@@ -200,6 +218,7 @@ button:focus-visible {
 }
 
 .stale-notice {
+  flex-shrink: 0;
   margin-top: 6px;
   max-width: 92%;
   padding: 5px 12px;
@@ -208,12 +227,14 @@ button:focus-visible {
   color: rgba(255, 255, 255, 0.95);
   font-size: 11px;
   font-weight: 600;
+  line-height: 1.3;
   text-align: center;
 }
 
 /* ---------- Hero deal ---------- */
 
 .hero {
+  flex-shrink: 0;
   width: 100%;
   padding: 0 var(--hpad);
   display: flex;
@@ -224,6 +245,7 @@ button:focus-visible {
 }
 
 .hero-favorite-badge {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -244,10 +266,11 @@ button:focus-visible {
 }
 
 .hero-brand {
+  flex-shrink: 0;
   color: #ffffff;
   font-size: clamp(26px, 9vw, 38px);
   font-weight: 800;
-  line-height: 1.08;
+  line-height: 1.14;
   letter-spacing: -0.01em;
   max-width: 100%;
   display: -webkit-box;
@@ -259,6 +282,7 @@ button:focus-visible {
 }
 
 .hero-price {
+  flex-shrink: 0;
   color: #ffffff;
   font-size: clamp(50px, 18vw, 78px);
   font-weight: 900;
@@ -270,6 +294,7 @@ button:focus-visible {
 }
 
 .hero-unit {
+  flex-shrink: 0;
   max-width: 100%;
   padding: 6px 14px;
   border-radius: 999px;
@@ -397,6 +422,7 @@ button:focus-visible {
   background: rgba(255, 255, 255, 0.88);
   color: var(--dark-brown);
   text-align: left;
+  overflow: hidden;
   scroll-snap-align: start;
 }
 
@@ -439,7 +465,8 @@ button:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 2px 6px;
 }
 
 .card-price {
@@ -503,8 +530,9 @@ button:focus-visible {
 .controls {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 10px clamp(14px, calc(var(--hpad) - 4px), 28px) 0;
+  gap: 6px;
+  min-width: 0;
+  margin: 10px clamp(12px, calc(var(--hpad) - 4px), 28px) 0;
 }
 
 .sort-group {
@@ -537,13 +565,15 @@ button:focus-visible {
   outline-color: var(--dark-brown);
 }
 
-.brand-button {
+.brand-button,
+.location-button {
+  flex: 0 1 auto;
   min-width: 0;
-  max-width: 175px;
+  max-width: 150px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 8px 12px;
+  padding: 8px 11px;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.22);
   color: #ffffff;
@@ -553,16 +583,19 @@ button:focus-visible {
   white-space: nowrap;
 }
 
-.brand-button.is-active {
+.brand-button.is-active,
+.location-button.is-active {
   background: rgba(255, 255, 255, 0.92);
   color: var(--dark-brown);
 }
 
-.brand-button.is-active:focus-visible {
+.brand-button.is-active:focus-visible,
+.location-button.is-active:focus-visible {
   outline-color: var(--dark-brown);
 }
 
-.brand-button .icon {
+.brand-button .icon,
+.location-button .icon {
   font-size: 14px;
 }
 
@@ -570,14 +603,21 @@ button:focus-visible {
   color: #c77700;
 }
 
-.brand-button-label {
+.location-button.is-active .icon {
+  color: #b85c05;
+}
+
+.brand-button-label,
+.location-button-label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .controls-spacer {
   flex: 1 1 0;
+  min-width: 0;
 }
 
 .refresh-button {
@@ -606,6 +646,7 @@ button:focus-visible {
   z-index: 20;
   width: min(520px, calc(100vw - 24px));
   max-height: min(82vh, 660px);
+  max-height: min(82dvh, 660px);
   padding: 0;
   margin: 0 auto;
   border: none;
@@ -632,6 +673,7 @@ button:focus-visible {
   flex-direction: column;
   min-height: 0;
   max-height: min(82vh, 660px);
+  max-height: min(82dvh, 660px);
   padding: 18px 18px 16px;
   gap: 12px;
 }
@@ -805,6 +847,229 @@ button:focus-visible {
   color: var(--meta-brown);
 }
 
+/* ---------- Location dialog options ---------- */
+
+.location-option-auto {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: rgba(71, 36, 5, 0.07);
+  color: var(--dark-brown);
+  text-align: left;
+}
+
+.location-option-auto:focus-visible {
+  outline-color: var(--dark-brown);
+}
+
+.location-option-auto.is-selected {
+  background: #b85c05;
+  color: #ffffff;
+}
+
+.location-option-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  font-size: 18px;
+}
+
+.location-option-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.location-option-title {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.location-option-sub {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  opacity: 0.85;
+}
+
+.location-option-badge {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(71, 36, 5, 0.12);
+  color: var(--meta-brown);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.location-option-auto.is-selected .location-option-badge {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+/* ---------- Smartphone narrow widths & compact portrait heights ---------- */
+
+@media (max-width: 390px) {
+  .controls {
+    gap: 5px;
+    margin-left: 12px;
+    margin-right: 12px;
+  }
+
+  .sort-pill {
+    padding: 7px 8px;
+    font-size: 11.5px;
+  }
+
+  .brand-button,
+  .location-button {
+    padding: 7px 9px;
+    font-size: 11.5px;
+    gap: 4px;
+    max-width: 125px;
+  }
+
+  .refresh-button {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 345px) {
+  .controls {
+    gap: 4px;
+    margin-left: 10px;
+    margin-right: 10px;
+  }
+
+  .sort-group {
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .sort-pill {
+    padding: 6px 7px;
+    font-size: 11px;
+  }
+
+  .brand-button,
+  .location-button {
+    padding: 6px 7px;
+    font-size: 11px;
+    gap: 3px;
+  }
+
+  .brand-button .icon,
+  .location-button .icon {
+    font-size: 12px;
+  }
+
+  .refresh-button {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    font-size: 15px;
+  }
+}
+
+@media (orientation: portrait) and (max-height: 740px) {
+  .app {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 6px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  }
+
+  .store-name {
+    font-size: 18px;
+    -webkit-line-clamp: 1;
+  }
+
+  .store-address {
+    font-size: 13px;
+    -webkit-line-clamp: 2;
+  }
+
+  .hero {
+    gap: 8px;
+  }
+
+  .hero-brand {
+    font-size: clamp(22px, 7.5vw, 31px);
+    -webkit-line-clamp: 2;
+  }
+
+  .hero-price {
+    font-size: clamp(44px, 15vw, 62px);
+  }
+
+  .hero-unit {
+    font-size: 13px;
+    padding: 5px 12px;
+    -webkit-line-clamp: 2;
+  }
+
+  .controls {
+    margin-top: 8px;
+  }
+}
+
+@media (orientation: portrait) and (max-height: 600px) {
+  .store-name {
+    font-size: 16px;
+  }
+
+  .store-address {
+    font-size: 12px;
+    -webkit-line-clamp: 1;
+  }
+
+  .stale-notice {
+    margin-top: 4px;
+    padding: 3px 10px;
+    font-size: 10.5px;
+  }
+
+  .hero {
+    gap: 6px;
+  }
+
+  .hero-favorite-badge {
+    padding: 3px 10px;
+    font-size: 11px;
+  }
+
+  .hero-brand {
+    font-size: clamp(20px, 6.8vw, 26px);
+    -webkit-line-clamp: 2;
+  }
+
+  .hero-price {
+    font-size: clamp(38px, 13.5vw, 50px);
+  }
+
+  .hero-unit {
+    font-size: 12px;
+    padding: 4px 10px;
+    -webkit-line-clamp: 2;
+  }
+
+  .deal-card {
+    padding: 6px 10px;
+    width: 158px;
+  }
+
+  .controls {
+    margin-top: 6px;
+  }
+}
+
 /* ---------- Wide layout: landscape phones, foldables, tablets, desktop ---------- */
 
 @media (orientation: landscape) and (min-width: 600px) {
@@ -847,6 +1112,10 @@ button:focus-visible {
     font-size: clamp(64px, 8.8vw, 88px);
   }
 
+  .store-header {
+    padding: 0;
+  }
+
   .store-address {
     -webkit-line-clamp: 2;
   }
@@ -868,7 +1137,7 @@ button:focus-visible {
 
   .deals-list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
     align-content: start;
     gap: 10px;
     flex: 1 1 auto;
@@ -907,7 +1176,7 @@ button:focus-visible {
   }
 
   .card-price {
-    font-size: 22px;
+    font-size: 20px;
   }
 
   .card-meta {
@@ -944,22 +1213,43 @@ button:focus-visible {
 /* ---------- Small-height landscape phones (very short viewport) ---------- */
 
 @media (orientation: landscape) and (min-width: 600px) and (max-height: 420px) {
+  .app {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  }
+
+  .hero-col,
+  .deals-col {
+    padding-top: 4px;
+  }
+
+  .store-name {
+    font-size: 17px;
+    -webkit-line-clamp: 1;
+  }
+
+  .store-address {
+    font-size: 12.5px;
+    -webkit-line-clamp: 1;
+  }
+
   .hero-brand {
-    font-size: clamp(28px, 4.4vw, 38px);
+    font-size: clamp(22px, 3.8vw, 30px);
     -webkit-line-clamp: 2;
   }
 
   .hero-price {
-    font-size: clamp(52px, 8vw, 70px);
+    font-size: clamp(42px, 6.8vw, 56px);
   }
 
   .hero {
-    gap: 10px;
+    gap: 6px;
   }
 
   .hero-unit {
-    font-size: 13px;
-    padding: 5px 12px;
+    font-size: 12px;
+    padding: 4px 10px;
+    -webkit-line-clamp: 1;
   }
 
   .deals-heading {
@@ -975,8 +1265,9 @@ button:focus-visible {
     margin-top: 6px;
   }
 
-  .brand-button {
-    padding: 6px 10px;
+  .brand-button,
+  .location-button {
+    padding: 6px 9px;
   }
 
   .refresh-button {

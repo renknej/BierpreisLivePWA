@@ -39,8 +39,12 @@ Weitere Screenshots: [Querformat Smartphone](docs/screenshots/landscape-phone.pn
   der iOS- und Android-App.
 - **Österreichische Handelsketten:** BILLA, BILLA PLUS, SPAR, EUROSPAR, INTERSPAR,
   SPAR Gourmet, HOFER, LIDL, PENNY, UNIMARKT, ADEG, Nah & Frisch, DENNS u. a.
-- **Echte Filialen in der Nähe:** Standortbestimmung per Geolocation (Fallback:
-  Wien, 48.2082 / 16.3738, 1010 Wien), Reverse-Geocoding und Filialsuche über
+- **Echte Filialen in der Nähe & Test-Standorte:** Standardmäßig bestimmt die App den
+  **aktuellen GPS-Standort** (Fallback: Wien, 48.2082 / 16.3738, 1010 Wien). Über den
+  Standort-Button in der unteren Leiste lassen sich zusätzlich Test-Standorte in
+  Österreich (Wien, Graz, Linz, Salzburg, Innsbruck) und Deutschland (München, Berlin,
+  Hamburg, Köln, Frankfurt, Passau) direkt auswählen; beim Neustart ist immer wieder
+  der aktuelle Standort aktiv. Reverse-Geocoding und Filialsuche erfolgen über
   OpenStreetMap (Details siehe unten).
 - **Hero-Deal + weitere Angebote:** größtes Angebot (günstigster Preis) oben,
   weitere Angebote als horizontale Leiste (Hochformat) bzw. als vollständiges Grid
@@ -153,7 +157,7 @@ und keine kostenpflichtigen Dienste.
   `display: standalone`, Theme `#f7f0df`, Hintergrund `#b85c05`, Icons
   `icons/icon-192.png`, `icons/icon-512.png`, `icons/icon-maskable-512.png`
   (erzeugt aus dem iOS-App-Icon).
-- **`sw.js`** (`bierpreislive-v4`): precacht die App-Shell (HTML, CSS, JS, Manifest,
+- **`sw.js`** (`bierpreislive-v5`): precacht die App-Shell (HTML, CSS, JS, Manifest,
   Icons), holt same-origin GET-Anfragen network-first mit Cache-Update und fällt bei
   Netzfehlern auf den Cache zurück; Navigationen liefern offline das gecachte
   `index.html`. `/api/*`-Endpunkte (`/api/stores`, `/api/kaufda`) werden nie gecacht.
@@ -174,7 +178,7 @@ und keine kostenpflichtigen Dienste.
 npm test                 # entspricht: node --test tests/*.test.mjs
 ```
 
-56 Tests (alle grün, inkl. Deutschland-Unterstützung mit kaufDA + marktguru.de):
+58 Tests (alle grün, inkl. Deutschland-Unterstützung mit kaufDA + marktguru.de und Standort-Auswahl):
 
 - `tests/beer-service.test.mjs` (20 Tests): Preis-/Literpreis-Erkennung, Ketten-
   Klassifizierung, Angebotsnamen, Formatierung, marktguru-Parsing, Filial-Matching

@@ -16,9 +16,12 @@ import {
 } from "./beer-service.js";
 import {
   DEFAULT_CITY,
+  DEFAULT_LOCATION_PRESET_ID,
   DEFAULT_POSTAL_CODE,
+  findLocationPreset,
   findNearbyStoresViaNominatim,
   findNearbyStoresViaOverpass,
+  LOCATION_PRESETS,
   resolveLocation
 } from "./location-service.js";
 import { initBeerBackground } from "./background.js";
@@ -38,8 +41,14 @@ const ICONS = {
   starOutline:
     '<svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z"/></svg>',
   close:
-    '<svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>'
+    '<svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>',
+  pin:
+    '<svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>',
+  gps:
+    '<svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14z"/></svg>'
 };
+
+let activeRefreshId = 0;
 
 const state = {
   deals: [],
@@ -48,6 +57,7 @@ const state = {
   cityName: DEFAULT_CITY,
   postalCode: DEFAULT_POSTAL_CODE,
   country: "AT",
+  selectedLocationId: DEFAULT_LOCATION_PRESET_ID,
   isUsingFallbackLocation: false,
   sortMode: "unit",
   favoriteBrand: "",
@@ -186,10 +196,17 @@ function renderHeader() {
         ${distance ? `<span class="store-distance">${escapeHtml(distance)} entfernt</span>` : ""}
       </button>`;
   } else if (state.isLoading) {
+    const preset = findLocationPreset(state.selectedLocationId);
+    const subtitle =
+      preset.id !== DEFAULT_LOCATION_PRESET_ID
+        ? `${preset.label} (${preset.country})`
+        : state.lastUpdated
+          ? state.cityName
+          : "Aktueller Standort";
     header.innerHTML = `
       <div class="store-placeholder">
         <div class="store-placeholder-title is-loading">Umliegende Geschäfte…</div>
-        <div class="store-placeholder-subtitle">${escapeHtml(state.cityName)}</div>
+        <div class="store-placeholder-subtitle">${escapeHtml(subtitle)}</div>
       </div>`;
   } else {
     header.innerHTML = `
@@ -309,6 +326,20 @@ function renderControls() {
         : "Lieblingsmarke wählen"
     );
     brandButton.innerHTML = `${hasFavorite ? ICONS.star : ICONS.starOutline}<span class="brand-button-label">${escapeHtml(label)}</span>`;
+  }
+  const locationButton = document.getElementById("location-button");
+  if (locationButton) {
+    const preset = findLocationPreset(state.selectedLocationId);
+    const isTest = preset.id !== DEFAULT_LOCATION_PRESET_ID;
+    const label = isTest ? `${preset.country} · ${preset.label}` : "Standort";
+    locationButton.classList.toggle("is-active", isTest);
+    locationButton.setAttribute(
+      "aria-label",
+      isTest
+        ? `Test-Standort: ${preset.label} (${preset.country}). Standort ändern`
+        : `Aktueller Standort (${state.cityName}). Standort oder Test-Ort wählen`
+    );
+    locationButton.innerHTML = `${isTest ? ICONS.pin : ICONS.gps}<span class="location-button-label">${escapeHtml(label)}</span>`;
   }
   const refreshButton = document.getElementById("refresh-button");
   if (!refreshButton) return;
@@ -446,6 +477,95 @@ function closeBrandDialog() {
   button?.setAttribute("aria-expanded", "false");
 }
 
+function locationChipHtml(preset, selected) {
+  return `
+    <button type="button" class="brand-chip location-chip${selected ? " is-selected" : ""}"
+      data-location-id="${escapeHtml(preset.id)}" aria-pressed="${String(selected)}">
+      ${ICONS.pin}
+      <span class="brand-chip-name">${escapeHtml(preset.label)}</span>
+      ${preset.postalCode ? `<span class="brand-chip-count">${escapeHtml(preset.postalCode)}</span>` : ""}
+    </button>`;
+}
+
+function renderLocationDialog() {
+  const body = document.getElementById("location-dialog-body");
+  const closeButton = document.getElementById("location-dialog-close");
+  if (closeButton && !closeButton.innerHTML) closeButton.innerHTML = ICONS.close;
+  if (!body) return;
+
+  const isAuto = state.selectedLocationId === DEFAULT_LOCATION_PRESET_ID;
+  const atPresets = LOCATION_PRESETS.filter((entry) => entry.country === "AT");
+  const dePresets = LOCATION_PRESETS.filter((entry) => entry.country === "DE");
+
+  body.innerHTML = `
+    <section>
+      <h3 class="brand-section-title">Standard</h3>
+      <button type="button" class="location-option-auto${isAuto ? " is-selected" : ""}"
+        data-location-id="${DEFAULT_LOCATION_PRESET_ID}" aria-pressed="${String(isAuto)}">
+        <span class="location-option-icon">${ICONS.gps}</span>
+        <span class="location-option-text">
+          <span class="location-option-title">Aktueller Standort</span>
+          <span class="location-option-sub">GPS · Automatisch erkennen</span>
+        </span>
+        <span class="location-option-badge">Standard</span>
+      </button>
+    </section>
+    <section>
+      <h3 class="brand-section-title">Test-Standorte Österreich (AT)</h3>
+      <div class="brand-chips">
+        ${atPresets.map((preset) => locationChipHtml(preset, state.selectedLocationId === preset.id)).join("")}
+      </div>
+    </section>
+    <section>
+      <h3 class="brand-section-title">Test-Standorte Deutschland (DE)</h3>
+      <div class="brand-chips">
+        ${dePresets.map((preset) => locationChipHtml(preset, state.selectedLocationId === preset.id)).join("")}
+      </div>
+    </section>`;
+}
+
+function openLocationDialog() {
+  const dialog = document.getElementById("location-dialog");
+  const button = document.getElementById("location-button");
+  if (!dialog) return;
+  renderLocationDialog();
+  if (typeof dialog.showModal === "function") {
+    if (!dialog.open) dialog.showModal();
+  } else {
+    dialog.setAttribute("open", "");
+  }
+  button?.setAttribute("aria-expanded", "true");
+}
+
+function closeLocationDialog() {
+  const dialog = document.getElementById("location-dialog");
+  const button = document.getElementById("location-button");
+  if (!dialog) return;
+  if (typeof dialog.close === "function" && dialog.open) dialog.close();
+  else dialog.removeAttribute("open");
+  button?.setAttribute("aria-expanded", "false");
+}
+
+function selectLocationPreset(presetId) {
+  const preset = findLocationPreset(presetId);
+  closeLocationDialog();
+  if (state.selectedLocationId === preset.id && !state.errorMessage && state.deals.length > 0) {
+    return;
+  }
+  state.selectedLocationId = preset.id;
+  state.deals = [];
+  if (preset.id !== DEFAULT_LOCATION_PRESET_ID) {
+    state.cityName = preset.city;
+    state.postalCode = preset.postalCode;
+    state.country = preset.country;
+    announce(`Test-Standort ${preset.label} (${preset.country}) gewählt.`);
+  } else {
+    announce("Aktueller Standort (GPS) gewählt.");
+  }
+  render();
+  refresh({ force: true });
+}
+
 function render() {
   renderHeader();
   renderStaleNotice();
@@ -456,8 +576,10 @@ function render() {
 
 // MARK: - Actions
 
-async function refresh() {
-  if (state.isLoading) return;
+async function refresh({ force = false } = {}) {
+  if (state.isLoading && !force) return;
+  const requestId = ++activeRefreshId;
+  const presetId = state.selectedLocationId;
   state.isLoading = true;
   state.errorMessage = null;
   state.staleNotice = null;
@@ -467,7 +589,7 @@ async function refresh() {
   // several Nominatim fallback queries) and show the cached result at once.
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     state.isLoading = false;
-    const cached = loadCache();
+    const cached = presetId === DEFAULT_LOCATION_PRESET_ID ? loadCache() : null;
     if (cached) {
       const time = applyCachedDeals(cached);
       render();
@@ -483,15 +605,16 @@ async function refresh() {
   announce("Suche aktuelle Bier-Angebote…");
 
   try {
-    const resolved = await resolveLocation();
+    const resolved = await resolveLocation({ presetId });
+    if (requestId !== activeRefreshId) return;
     state.cityName = resolved.city;
     state.postalCode = resolved.postalCode;
     state.country = resolved.country;
     state.isUsingFallbackLocation = resolved.usedFallback;
 
-    // Start the Overpass store lookup and the marktguru offer search in
-    // parallel. If Overpass does not answer, fall back to Nominatim place
-    // search for the chains that actually have offers right now.
+    // Start the Overpass store lookup and the offer search in parallel.
+    // If Overpass does not answer, fall back to Nominatim place search
+    // for the chains that actually have offers right now.
     const overpassPromise = findNearbyStoresViaOverpass(
       resolved.latitude,
       resolved.longitude,
@@ -505,7 +628,9 @@ async function refresh() {
       latitude: resolved.latitude,
       longitude: resolved.longitude
     });
+    if (requestId !== activeRefreshId) return;
     let stores = await overpassPromise;
+    if (requestId !== activeRefreshId) return;
     if (stores.length === 0) {
       const chainHints = [...new Set(offers.map((offer) => offer.chain).filter(Boolean))];
       stores = await findNearbyStoresViaNominatim(
@@ -515,6 +640,7 @@ async function refresh() {
         fetch,
         { chainHints }
       );
+      if (requestId !== activeRefreshId) return;
     }
 
     const matched = matchOffers(offers, stores, state.sortMode, resolved.city, state.favoriteBrand);
@@ -525,14 +651,17 @@ async function refresh() {
     state.errorMessage = null;
     state.staleNotice = null;
     state.lastUpdated = Date.now();
-    saveCache();
+    if (presetId === DEFAULT_LOCATION_PRESET_ID) {
+      saveCache();
+    }
     render();
     announce(
       `Günstigstes Angebot: ${matched[0].beerBrand} für ${matched[0].formattedPrice} bei ${matched[0].storeName}.`
     );
   } catch (error) {
+    if (requestId !== activeRefreshId) return;
     state.isLoading = false;
-    const cached = loadCache();
+    const cached = presetId === DEFAULT_LOCATION_PRESET_ID ? loadCache() : null;
     if (cached) {
       // Network / API failure: show last successfully loaded deals.
       const time = applyCachedDeals(cached);
@@ -571,7 +700,9 @@ function selectFavoriteBrand(rawBrand) {
   const trimmed = String(rawBrand ?? "").trim();
   const normalized = normalizeBrandQuery(trimmed);
   const canonical = trimmed
-    ? collectAvailableBrands(state.deals).find((entry) => entry.key === normalized)?.name ?? trimmed
+    ? collectAvailableBrands(state.deals, suggestedBrandsForCountry(state.country)).find(
+        (entry) => entry.key === normalized
+      )?.name ?? trimmed
     : "";
 
   const changed = normalizeBrandQuery(state.favoriteBrand) !== normalizeBrandQuery(canonical);
@@ -586,11 +717,10 @@ function selectFavoriteBrand(rawBrand) {
 
   if (canonical) {
     announce(`Lieblingsmarke ${canonical} gewählt. ${canonical} wird zuerst berücksichtigt.`);
-    // Trigger a live refresh when online so marktguru.at is queried directly
-    // for the chosen brand as well (not just generic beer keywords).
+    // Trigger a live refresh when online so the chosen brand is queried directly.
     const isOnline = typeof navigator === "undefined" || navigator.onLine !== false;
-    if (changed && isOnline && !state.isLoading) {
-      refresh();
+    if (changed && isOnline) {
+      refresh({ force: true });
     }
   } else {
     announce("Lieblingsmarke entfernt. Günstigstes Bier aller Marken wird angezeigt.");
@@ -643,6 +773,23 @@ function bindEvents() {
     const chip = event.target.closest(".brand-chip");
     if (!chip) return;
     selectFavoriteBrand(chip.dataset.brand ?? "");
+  });
+
+  document.getElementById("location-button")?.addEventListener("click", () => openLocationDialog());
+  document.getElementById("location-dialog-close")?.addEventListener("click", () => closeLocationDialog());
+
+  const locationDialog = document.getElementById("location-dialog");
+  locationDialog?.addEventListener("click", (event) => {
+    if (event.target === locationDialog) closeLocationDialog();
+  });
+  locationDialog?.addEventListener("close", () => {
+    document.getElementById("location-button")?.setAttribute("aria-expanded", "false");
+  });
+
+  document.getElementById("location-dialog-body")?.addEventListener("click", (event) => {
+    const option = event.target.closest("[data-location-id]");
+    if (!option) return;
+    selectLocationPreset(option.dataset.locationId ?? DEFAULT_LOCATION_PRESET_ID);
   });
 
   document.getElementById("refresh-button")?.addEventListener("click", () => refresh());

@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_CITY,
   DEFAULT_LATITUDE,
+  DEFAULT_LOCATION_PRESET_ID,
   DEFAULT_LONGITUDE,
+  findLocationPreset,
   findNearbyStores,
   findNearbyStoresViaNominatim,
   findNearbyStoresViaOverpass,
@@ -12,6 +14,7 @@ import {
   haversineMeters,
   isInAustria,
   isInGermany,
+  LOCATION_PRESETS,
   parseNominatimResults,
   parseOverpass,
   resolveLocation,
@@ -235,6 +238,59 @@ test("resolveLocation handles denied geolocation and failed reverse geocoding", 
   assert.equal(resolved.usedFallback, true);
   assert.equal(resolved.city, DEFAULT_CITY);
   assert.equal(resolved.postalCode, "1010");
+  assert.equal(resolved.isTestLocation, false);
+  assert.equal(resolved.presetId, DEFAULT_LOCATION_PRESET_ID);
+});
+
+test("LOCATION_PRESETS defaults to auto and includes AT and DE test locations", () => {
+  assert.equal(LOCATION_PRESETS[0].id, "auto");
+  assert.equal(findLocationPreset("unknown-id").id, "auto");
+  assert.equal(findLocationPreset("").id, "auto");
+
+  const atPresets = LOCATION_PRESETS.filter((entry) => entry.country === "AT");
+  const dePresets = LOCATION_PRESETS.filter((entry) => entry.country === "DE");
+  assert.ok(atPresets.length >= 4);
+  assert.ok(dePresets.length >= 4);
+  for (const preset of atPresets) {
+    assert.match(preset.postalCode, /^\d{4}$/);
+    assert.equal(isInAustria(preset.latitude, preset.longitude), true);
+  }
+  for (const preset of dePresets) {
+    assert.match(preset.postalCode, /^\d{5}$/);
+    assert.equal(isInGermany(preset.latitude, preset.longitude), true);
+  }
+});
+
+test("resolveLocation uses AT and DE test presets without invoking GPS or reverse geocoding", async () => {
+  let geolocateCalled = false;
+  let reverseCalled = false;
+  const geolocate = async () => {
+    geolocateCalled = true;
+    return { lat: 48.2082, lon: 16.3738 };
+  };
+  const reverseGeocode = async () => {
+    reverseCalled = true;
+    return { city: "Wien", postalCode: "1010", countryCode: "AT" };
+  };
+
+  const munich = await resolveLocation({ presetId: "de-muenchen", geolocate, reverseGeocode });
+  assert.equal(munich.country, "DE");
+  assert.equal(munich.city, "München");
+  assert.equal(munich.postalCode, "80331");
+  assert.equal(munich.isTestLocation, true);
+  assert.equal(munich.usedFallback, false);
+  assert.equal(munich.presetId, "de-muenchen");
+
+  const graz = await resolveLocation({ presetId: "at-graz", geolocate, reverseGeocode });
+  assert.equal(graz.country, "AT");
+  assert.equal(graz.city, "Graz");
+  assert.equal(graz.postalCode, "8010");
+  assert.equal(graz.isTestLocation, true);
+  assert.equal(graz.usedFallback, false);
+  assert.equal(graz.presetId, "at-graz");
+
+  assert.equal(geolocateCalled, false);
+  assert.equal(reverseCalled, false);
 });
 
 test("reverseGeocodeNominatim parses city, town or village", async () => {
