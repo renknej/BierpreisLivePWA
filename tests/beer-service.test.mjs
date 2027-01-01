@@ -12,6 +12,7 @@ import {
   fallbackAddress,
   fallbackPostalCode,
   fetchLiveOffers,
+  filterDealsByBrand,
   formatDistance,
   formatEuro,
   formatPricePerLiter,
@@ -559,6 +560,38 @@ test("sortDeals promotes favorite hero while keeping cheaper alternatives visibl
   // Missing favorite falls back cleanly to cheapest overall.
   const missingFav = sortDeals(deals, "unit", "Augustiner");
   assert.deepEqual(missingFav.map((d) => d.id), ["schwechater", "egger", "goesser-best", "goesser-dear"]);
+});
+
+test("filterDealsByBrand returns only matching brand offers when selected", () => {
+  const deals = [
+    { id: "schwechater", brand: "Schwechater", beerBrand: "Schwechater Bier", price: 0.49 },
+    { id: "goesser-1", brand: "Gösser", beerBrand: "Gösser Märzen", price: 0.74 },
+    { id: "egger", brand: "Egger", beerBrand: "Egger Märzen", price: 0.59 },
+    { id: "goesser-2", brand: "Gösser", beerBrand: "Gösser Zwickl", price: 1.19 }
+  ];
+
+  // Empty or whitespace-only brand keeps all deals unchanged.
+  assert.deepEqual(filterDealsByBrand(deals, "").map((d) => d.id), [
+    "schwechater",
+    "goesser-1",
+    "egger",
+    "goesser-2"
+  ]);
+  assert.deepEqual(filterDealsByBrand(deals, "   ").map((d) => d.id), [
+    "schwechater",
+    "goesser-1",
+    "egger",
+    "goesser-2"
+  ]);
+
+  // Selected brand (umlaut-insensitive) keeps only matching deals in order.
+  assert.deepEqual(filterDealsByBrand(deals, "goesser").map((d) => d.id), [
+    "goesser-1",
+    "goesser-2"
+  ]);
+
+  // Unmatched brand returns empty list with no fallback to other brands.
+  assert.deepEqual(filterDealsByBrand(deals, "Augustiner"), []);
 });
 
 test("matchOffers stores brand field and prioritizes favoriteBrand", () => {

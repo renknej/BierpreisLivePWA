@@ -842,6 +842,13 @@ export function dealMatchesBrand(deal, favoriteBrand) {
   return Boolean(displayField) && containsWord(displayField, needle);
 }
 
+/** Returns only deals matching `favoriteBrand`, or all deals when empty. */
+export function filterDealsByBrand(deals = [], favoriteBrand = "") {
+  const trimmed = String(favoriteBrand ?? "").trim();
+  if (!trimmed) return [...deals];
+  return deals.filter((deal) => dealMatchesBrand(deal, trimmed));
+}
+
 /** Returns true when `deal` is strictly cheaper than `reference` under `sortMode`. */
 export function isCheaperThan(deal, reference, sortMode = "unit") {
   if (!deal || !reference) return false;

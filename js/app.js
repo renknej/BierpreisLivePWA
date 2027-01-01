@@ -6,6 +6,7 @@ import {
   collectAvailableBrands,
   dealMatchesBrand,
   fetchLiveOffers,
+  filterDealsByBrand,
   formatDistance,
   isCheaperThan,
   matchOffers,
@@ -177,10 +178,14 @@ function openDirections(deal) {
 
 // MARK: - Rendering
 
+function visibleDeals() {
+  return filterDealsByBrand(state.deals, state.favoriteBrand);
+}
+
 function renderHeader() {
   const header = document.getElementById("store-header");
   if (!header) return;
-  const deal = state.deals[0];
+  const deal = visibleDeals()[0];
 
   if (deal) {
     const distance = formatDistance(deal.distanceMeters);
@@ -216,20 +221,11 @@ function renderHeader() {
   }
 }
 
-function hasFavoriteMatch() {
-  return Boolean(state.favoriteBrand) && state.deals.some((deal) => dealMatchesBrand(deal, state.favoriteBrand));
-}
-
 function renderStaleNotice() {
   const notice = document.getElementById("stale-notice");
   if (!notice) return;
-  const parts = [];
-  if (state.staleNotice) parts.push(state.staleNotice);
-  if (!state.isLoading && state.favoriteBrand && state.deals.length > 0 && !hasFavoriteMatch()) {
-    parts.push(`Kein Angebot für ${state.favoriteBrand} – günstigstes Bier wird angezeigt`);
-  }
-  if (parts.length > 0) {
-    notice.textContent = parts.join(" · ");
+  if (state.staleNotice) {
+    notice.textContent = state.staleNotice;
     notice.hidden = false;
   } else {
     notice.textContent = "";
@@ -240,7 +236,8 @@ function renderStaleNotice() {
 function renderHero() {
   const hero = document.getElementById("hero");
   if (!hero) return;
-  const deal = state.deals[0];
+  const visible = visibleDeals();
+  const deal = visible[0];
 
   if (deal) {
     const isFav = Boolean(state.favoriteBrand) && dealMatchesBrand(deal, state.favoriteBrand);
@@ -251,7 +248,7 @@ function renderHero() {
       ${deal.unitDetails ? `<div class="hero-unit">${escapeHtml(deal.unitDetails)}</div>` : ""}`;
   } else if (state.isLoading) {
     const loadingText = state.favoriteBrand
-      ? `Suche ${state.favoriteBrand} & billigstes Bier…`
+      ? `Suche Angebote für ${state.favoriteBrand}…`
       : "Suche billigsten Bierpreis…";
     hero.innerHTML = `
       <div class="hero-loading">
@@ -263,6 +260,12 @@ function renderHero() {
       <p class="hero-error">${escapeHtml(state.errorMessage)}</p>
       <button type="button" class="retry-button" data-action="retry">
         ${ICONS.refresh}<span>Erneut suchen</span>
+      </button>`;
+  } else if (state.favoriteBrand && state.deals.length > 0) {
+    hero.innerHTML = `
+      <p class="hero-error">Kein aktuelles Angebot für ${escapeHtml(state.favoriteBrand)} gefunden.</p>
+      <button type="button" class="retry-button" data-action="clear-brand">
+        ${ICONS.close}<span>Alle Marken anzeigen</span>
       </button>`;
   } else {
     hero.innerHTML = "";
@@ -302,9 +305,10 @@ function renderDeals() {
   const dealsCol = document.getElementById("deals-col");
   const list = document.getElementById("deals-list");
   if (!dealsCol || !list) return;
-  const heroDeal = state.deals[0];
+  const visible = visibleDeals();
+  const heroDeal = visible[0];
   const heroIsFavorite = Boolean(state.favoriteBrand) && heroDeal != null && dealMatchesBrand(heroDeal, state.favoriteBrand);
-  const others = state.deals.slice(1, 25);
+  const others = visible.slice(1, 25);
   dealsCol.classList.toggle("has-others", others.length > 0);
   list.innerHTML = others.map((deal) => dealCardHtml(deal, heroDeal, heroIsFavorite)).join("");
 }
@@ -655,9 +659,14 @@ async function refresh({ force = false } = {}) {
       saveCache();
     }
     render();
-    announce(
-      `Günstigstes Angebot: ${matched[0].beerBrand} für ${matched[0].formattedPrice} bei ${matched[0].storeName}.`
-    );
+    const visible = visibleDeals();
+    if (visible[0]) {
+      announce(
+        `Günstigstes Angebot: ${visible[0].beerBrand} für ${visible[0].formattedPrice} bei ${visible[0].storeName}.`
+      );
+    } else if (state.favoriteBrand) {
+      announce(`Kein aktuelles Angebot für ${state.favoriteBrand} gefunden.`);
+    }
   } catch (error) {
     if (requestId !== activeRefreshId) return;
     state.isLoading = false;
@@ -716,14 +725,14 @@ function selectFavoriteBrand(rawBrand) {
   render();
 
   if (canonical) {
-    announce(`Lieblingsmarke ${canonical} gewählt. ${canonical} wird zuerst berücksichtigt.`);
+    announce(`Marke ${canonical} gewählt. Es werden nur Angebote dieser Marke angezeigt.`);
     // Trigger a live refresh when online so the chosen brand is queried directly.
     const isOnline = typeof navigator === "undefined" || navigator.onLine !== false;
     if (changed && isOnline) {
       refresh({ force: true });
     }
   } else {
-    announce("Lieblingsmarke entfernt. Günstigstes Bier aller Marken wird angezeigt.");
+    announce("Markenfilter entfernt. Angebote aller Marken werden angezeigt.");
   }
 }
 
@@ -731,19 +740,21 @@ function selectFavoriteBrand(rawBrand) {
 
 function bindEvents() {
   document.getElementById("store-header")?.addEventListener("click", (event) => {
-    if (event.target.closest(".store-button") && state.deals[0]) {
-      openDirections(state.deals[0]);
+    const heroDeal = visibleDeals()[0];
+    if (event.target.closest(".store-button") && heroDeal) {
+      openDirections(heroDeal);
     }
   });
 
   document.getElementById("hero")?.addEventListener("click", (event) => {
     if (event.target.closest('[data-action="retry"]')) refresh();
+    else if (event.target.closest('[data-action="clear-brand"]')) selectFavoriteBrand("");
   });
 
   document.getElementById("deals-list")?.addEventListener("click", (event) => {
     const card = event.target.closest(".deal-card");
     if (!card) return;
-    const deal = state.deals.find((entry) => entry.id === card.dataset.dealId);
+    const deal = visibleDeals().find((entry) => entry.id === card.dataset.dealId);
     if (deal) openDirections(deal);
   });
 
