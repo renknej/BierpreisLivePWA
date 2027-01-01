@@ -1086,6 +1086,7 @@ button:focus-visible {
 
   .stage {
     max-width: 1180px;
+    max-height: 100%;
     margin: 0 auto;
     display: grid;
     grid-template-columns: 55% 1fr;
@@ -1126,7 +1127,10 @@ button:focus-visible {
   }
 
   .deals-col {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
     height: 100%;
+    max-height: 100%;
     min-height: 0;
     overflow: hidden;
     padding-top: 12px;
@@ -1143,7 +1147,17 @@ button:focus-visible {
 
   .deals-scroll {
     display: block;
-    flex: 1 1 auto;
+    height: 100%;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 4px 4px 0;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .deals-col > .deals-list {
+    height: 100%;
     min-height: 0;
     overflow-x: hidden;
     overflow-y: auto;
